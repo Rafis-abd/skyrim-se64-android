@@ -1794,6 +1794,9 @@ public class Se64LauncherActivity extends Activity {
             clearJitBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
             clearJitBtn.setOnClickListener(v -> clearJitCache());
             left.addView(clearJitBtn, topMargin(6));
+            Button updates = Se64SkyrimTheme.makeSecondaryButton(this, density, getString(R.string.update_check));
+            updates.setOnClickListener(v -> Se64Updates.check(this, updates));
+            left.addView(updates, topMargin(6));
         }
 
         builderProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);

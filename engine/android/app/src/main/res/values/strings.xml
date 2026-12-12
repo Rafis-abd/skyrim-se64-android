@@ -149,4 +149,13 @@
     </string-array>
     <string name="se64_ui_ae_hint">Enable 70 Creation Club items</string>
     <string name="se64_zip_incomplete">Invalid or incomplete ZIP file: %1$s. Check the download and try again.</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_busy">Checking GitHub…</string>
+    <string name="update_new">Update available. Installed %1$s • GitHub %2$s</string>
+    <string name="update_current">No newer version. Installed %1$s • GitHub %2$s</string>
+    <string name="update_failed">Could not compare versions. Check the release page manually.</string>
+    <string name="update_signer">Official signature missing or unverified. An in-place update may fail. Keep this installation.</string>
+    <string name="update_backup">Back up saves and mod profiles outside the app and verify the copies before updating.</string>
+    <string name="update_page">GitHub releases</string>
+    <string name="update_browser">No browser available.</string>
 </resources>

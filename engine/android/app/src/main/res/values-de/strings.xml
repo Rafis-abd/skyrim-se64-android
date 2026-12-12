@@ -149,4 +149,13 @@
     </string-array>
     <string name="se64_ui_ae_hint">70 Creation-Club-Inhalte aktivieren</string>
     <string name="se64_zip_incomplete">Ungültige oder unvollständige ZIP-Datei: %1$s. Bitte den Download prüfen und erneut versuchen.</string>
+    <string name="update_check">Nach Updates suchen</string>
+    <string name="update_busy">GitHub wird geprüft…</string>
+    <string name="update_new">Update verfügbar. Installiert %1$s • GitHub %2$s</string>
+    <string name="update_current">Keine neuere Version. Installiert %1$s • GitHub %2$s</string>
+    <string name="update_failed">Versionsvergleich fehlgeschlagen. Bitte die Releases manuell prüfen.</string>
+    <string name="update_signer">Offizielle Signatur fehlt oder ist ungeprüft. Ein Update kann scheitern. App installiert lassen.</string>
+    <string name="update_backup">Spielstände und Mod-Profile vor dem Update außerhalb der App sichern und die Kopien prüfen.</string>
+    <string name="update_page">GitHub-Releases</string>
+    <string name="update_browser">Kein Browser verfügbar.</string>
 </resources>

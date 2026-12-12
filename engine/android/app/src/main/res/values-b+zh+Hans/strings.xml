@@ -149,4 +149,13 @@
     </string-array>
     <string name="se64_ui_ae_hint">启用 70 项创意俱乐部内容</string>
     <string name="se64_zip_incomplete">ZIP 文件无效或不完整：%1$s。请检查下载的文件后重试。</string>
+    <string name="update_check">检查更新</string>
+    <string name="update_busy">正在查询 GitHub…</string>
+    <string name="update_new">有新版本。已安装 %1$s • GitHub %2$s</string>
+    <string name="update_current">没有更新的版本。已安装 %1$s • GitHub %2$s</string>
+    <string name="update_failed">无法比较版本，请手动查看发布页面。</string>
+    <string name="update_signer">签名与官方不符或无法验证，覆盖安装可能会失败。请勿卸载。</string>
+    <string name="update_backup">更新前请将存档和模组配置备份到应用以外的位置，并检查备份。</string>
+    <string name="update_page">GitHub 发布页面</string>
+    <string name="update_browser">没有可用的浏览器。</string>
 </resources>
