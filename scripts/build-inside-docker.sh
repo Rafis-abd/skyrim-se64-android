@@ -23,7 +23,7 @@ JOBS="${SE64_JOBS:-$(nproc)}"
 STAGE="${SE64_STAGE:-all}"
 MODE="${SE64_MODE:-expert}"
 VERSION_NAME="${SE64_VERSION_NAME:-0.2.7-se64}"
-VERSION_CODE="${SE64_VERSION_CODE:-30}"
+VERSION_CODE="${SE64_VERSION_CODE:-32}"
 
 release=${SE64_RELEASE_TAG-}
 if [[ ${GITHUB_REF-} == refs/tags/v* && $MODE == lazy ]]; then

@@ -161,4 +161,7 @@
     <string name="aim_title">AddItemMenu · 选择插件</string>
     <string name="aim_loading">正在加载插件…</string>
     <string name="aim_empty">未找到插件</string>
+    <string name="se64_extra_group">F%1$d · SkyUI 收藏组 %1$d</string>
+    <string name="system_ram">打开时系统可用内存 · %1$d / %2$d MiB</string>
+    <string name="system_ram_low">系统可用内存不足 · %1$d / %2$d MiB</string>
 </resources>

@@ -361,6 +361,7 @@ public class Se64LauncherActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (activeTab == 1) refreshSystemRam();
         if (!getResources().getConfiguration().getLocales().toLanguageTags().equals(uiBuiltLocales)) {
             recreate();
             return;
@@ -1076,6 +1077,25 @@ public class Se64LauncherActivity extends Activity {
 
     /* ==================== Tab 1: Options (Tactile Segmented & Toggle Controls) ==================== */
 
+    private TextView systemRam;
+
+    private void refreshSystemRam() {
+        if (systemRam == null) return;
+        systemRam.setVisibility(View.GONE);
+        android.app.ActivityManager manager = getSystemService(android.app.ActivityManager.class);
+        if (manager == null) return;
+        android.app.ActivityManager.MemoryInfo info = new android.app.ActivityManager.MemoryInfo();
+        try {
+            manager.getMemoryInfo(info);
+        } catch (RuntimeException unavailable) {
+            return;
+        }
+        if (info.totalMem <= 0 || info.availMem < 0 || info.availMem > info.totalMem) return;
+        systemRam.setText(getString(info.lowMemory ? R.string.system_ram_low : R.string.system_ram,
+                info.availMem / 1048576L, info.totalMem / 1048576L));
+        systemRam.setVisibility(View.VISIBLE);
+    }
+
     private View buildOptionsPage() {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -1087,6 +1107,9 @@ public class Se64LauncherActivity extends Activity {
         /* Left Column: Graphics & Visuals */
         LinearLayout left = makeCard();
         left.addView(makeSectionTitle(tr("Grafik & Darstellung", "Graphics & Display")));
+        systemRam = makeFieldLabel("");
+        systemRam.setVisibility(View.GONE);
+        left.addView(systemRam);
         left.addView(Se64SkyrimTheme.makeDivider(this, density, false));
 
         left.addView(makeFieldLabel(tr("Grafik-Qualit\u00E4t", "Graphics Quality")));
@@ -1338,7 +1361,9 @@ public class Se64LauncherActivity extends Activity {
         right.addView(makeFieldLabel(getString(R.string.se64_extra_btn_section)), topMargin(8));
         List<String> extraLabels = new ArrayList<>();
         for (Se64ConfigStore.ExtraButtonAction a : Se64ConfigStore.ExtraButtonAction.values()) {
-            extraLabels.add(a.label(isDe()));
+            int group = a.ordinal() - Se64ConfigStore.ExtraButtonAction.F1.ordinal() + 1;
+            extraLabels.add(group >= 1 && group <= 4
+                    ? getString(R.string.se64_extra_group, group) : a.label(isDe()));
         }
         LinearLayout extraRow = new LinearLayout(this);
         extraRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2293,6 +2318,7 @@ public class Se64LauncherActivity extends Activity {
         int prev = activeTab;
         boolean changed = (prev != idx);
         activeTab = idx;
+        if (idx == 1) refreshSystemRam();
         if (changed && animate) triggerNavHaptic(navItems[idx]);
         if (railGlide != null) railGlide.moveTo(navItems[idx], animate && changed);
         if (ambientBackdrop != null) ambientBackdrop.setTabMood(idx);
@@ -2685,7 +2711,7 @@ public class Se64LauncherActivity extends Activity {
 
     private void launchExportLogPicker() {
         File runDir = new File(getObbDir(), "run");
-        if (!Se64LogExporter.hasExportableLogs(runDir)) {
+        if (!Se64LogExporter.hasExportableLogs(runDir, getFilesDir())) {
             setStatus(getString(R.string.se64_export_log_empty), COL_WARN);
             return;
         }
@@ -2710,7 +2736,7 @@ public class Se64LauncherActivity extends Activity {
                 Se64LogExporter.ExportStats stats;
                 try (java.io.OutputStream out = getContentResolver().openOutputStream(targetUri, "w")) {
                     if (out == null) throw new IOException("Cannot open output stream");
-                    stats = Se64LogExporter.writeGitHubLogZip(out, header, runDir);
+                    stats = Se64LogExporter.writeGitHubLogZip(out, header, runDir, getFilesDir());
                 }
                 final long kb = Math.max(1L, (stats.zipBytes + 1023L) / 1024L);
                 final int sdCount = stats.stopdumpCount;

@@ -5,6 +5,11 @@
  * driver-entry stub in app/src/main/cpp/se64_main.c. */
 package com.plum.se64;
 
+import java.io.IOException;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -283,6 +288,7 @@ public class Se64Activity extends SDLActivity {
             new File(runDir, "captures").mkdirs(); new File(runDir, "logs").mkdirs();
             if (!dataDir.isDirectory() && !dataDir.mkdirs()) Log.e(TAG, "cannot create real Game/Data " + dataDir);
         } catch (Exception e) { Log.e(TAG, "run dir setup failed", e); }
+        recordMemoryEvent("start", true);
         Se64Diagnostics.logDir("filesDir", filesDir);
         Se64Diagnostics.logDir("dataDir", dataDir);
         Se64Diagnostics.logDir("savesDir", savesDir);
@@ -1007,13 +1013,48 @@ public class Se64Activity extends SDLActivity {
         }
     }
 
+    // Bound queued samples during pressure bursts. Never block the callback or retain an Activity.
+    private static final ThreadPoolExecutor memoryWriter = new ThreadPoolExecutor(
+            1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16),
+            task -> new Thread(task, "SE64-memory"), new ThreadPoolExecutor.DiscardPolicy());
+
+    private void recordMemoryEvent(String event, boolean start) {
+        final long timestamp = System.currentTimeMillis();
+        final long queued = android.os.SystemClock.elapsedRealtime();
+        final boolean active = lifecycle.active();
+        final Context app = getApplicationContext();
+        memoryWriter.execute(() -> {
+            long available = -1, threshold = -1;
+            int low = -1, thermal = -1;
+            try {
+                android.app.ActivityManager.MemoryInfo info = new android.app.ActivityManager.MemoryInfo();
+                app.getSystemService(android.app.ActivityManager.class).getMemoryInfo(info);
+                available = info.availMem;
+                threshold = info.threshold;
+                low = info.lowMemory ? 1 : 0;
+            } catch (RuntimeException unavailable) { /* Preserve the event even without metrics. */ }
+            try {
+                thermal = app.getSystemService(PowerManager.class).getCurrentThermalStatus();
+            } catch (RuntimeException unavailable) { /* -1 means unavailable. */ }
+            try {
+                Se64MemoryLog.record(app.getFilesDir(), start, timestamp,
+                        android.os.SystemClock.elapsedRealtime() - queued, event,
+                        active, available, threshold, low, thermal);
+            } catch (IOException | RuntimeException failure) {
+                Log.w(TAG, "Memory event log unavailable", failure);
+            }
+        });
+    }
+
     @Override public void onLowMemory() {
         Log.w(TAG, "low memory: guest state retained");
+        recordMemoryEvent("low", false);
         super.onLowMemory();
     }
 
     @Override public void onTrimMemory(int level) {
         Log.w(TAG, "trim memory level=" + level + " active=" + lifecycle.active());
+        recordMemoryEvent("trim_" + level, false);
         super.onTrimMemory(level);
     }
 

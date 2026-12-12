@@ -122,6 +122,14 @@ static inline int se_delete_file_a_import(SeCpu*c,const SeFileMutate64*state){
  uint64_t path=se_winarg(c,0);if(c->error)return c->error;
  if(!state||!state->folders||!path)return c->error=SE_TARGET;
  char name[260];if(!se_mutate_read_path(c,state->guest_cwd,path,name))return c->error;
+ /* The controls writer deletes the previous file before recreating it.
+  * Match the stream redirect, retaining all normal deletion checks. */
+ if(se_folders_has_documents64(state->folders)){
+  for(char *q=name;*q;++q)if(*q=='/')*q='\\';
+  if(se_save_path_is_controlmap_game64(name)||
+     se_save_ascii_equal(name,"Z:\\SE64\\Game\\.\\ControlMap_Custom.txt"))
+   strcpy(name,SE_SAVE_CONTROLMAP_PROFILE_PATH64);
+ }
  if(se_save_scope_route64(c,name,SE_SAVE_PATH_MUTATE))return c->error;
  if(se_mutate_preflight64(c))return c->error;
  char leaf[260];uint32_t error;const SeFolder64*mapping;

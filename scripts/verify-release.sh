@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reviewed release identity. Update together with both wrapper defaults.
 set -euo pipefail
-[[ $1 == v0.2.7-lazy && $2 == 0.2.7-se64 && $3 == 30 ]] || {
+[[ $1 == v0.2.7-lazy && $2 == 0.2.7-se64 && $3 == 32 ]] || {
   echo "Unexpected official tag, versionName or versionCode" >&2
   exit 1
 }

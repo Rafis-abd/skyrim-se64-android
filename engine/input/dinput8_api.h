@@ -18,6 +18,8 @@ int se_dinput8_set_focus_provider(SeDInput8*,SeDInput8FocusOperation,void*);
 int se_dinput8_set_clock_provider(SeDInput8*,SeDInput8ClockOperation,void*);
 typedef int (*SeDInput8EventOperation)(void *context,uint64_t guest_handle,unsigned operation);
 SeDInput8*se_dinput8_new(uint64_t proxy_base,uint64_t instance);
+typedef void (*SeDInput8KeyObserver)(uint32_t dik, int down);
+void se_dinput8_set_key_observer(SeDInput8*, SeDInput8KeyObserver);
 void se_dinput8_delete(SeDInput8*);
 int se_dinput8_set_event_provider(SeDInput8*,SeDInput8EventOperation,void*);
 /* Trusted platform binding, not a guest pointer or a new SDL window. */

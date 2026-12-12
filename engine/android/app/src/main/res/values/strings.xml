@@ -161,4 +161,7 @@
     <string name="aim_title">AddItemMenu · Choose a plugin</string>
     <string name="aim_loading">Loading plugins…</string>
     <string name="aim_empty">No plugins found</string>
+    <string name="se64_extra_group">F%1$d · SkyUI group %1$d</string>
+    <string name="system_ram">System RAM available at open · %1$d / %2$d MiB</string>
+    <string name="system_ram_low">Low system RAM · %1$d / %2$d MiB</string>
 </resources>
