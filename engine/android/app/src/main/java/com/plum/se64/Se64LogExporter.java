@@ -121,14 +121,14 @@ final class Se64LogExporter {
         return new FilteredLog(filtered, len, totalOmitted);
     }
 
-    static boolean hasExportableLogs(File runDir) {
+    static boolean hasExportableLogs(File runDir, File filesDir) {
         if (runDir == null) return false;
         File drv = new File(runDir, "logs/driver.log");
         if (drv.isFile() && drv.length() > 0) return true;
-        return !findStopdumps(runDir, 1).isEmpty();
+        return Se64MemoryLog.file(filesDir).length() > 0 || !findStopdumps(runDir, 1).isEmpty();
     }
 
-    static ExportStats writeGitHubLogZip(OutputStream out, String diagnosticHeader, File runDir) throws IOException {
+    static ExportStats writeGitHubLogZip(OutputStream out, String diagnosticHeader, File runDir, File filesDir) throws IOException {
         ExportStats stats = new ExportStats();
         File driverLog = new File(runDir, "logs/driver.log");
         List<File> stopdumps = findStopdumps(runDir, MAX_STOPDUMPS);
@@ -170,6 +170,11 @@ final class Se64LogExporter {
 
             for (File sd : stopdumps) {
                 putFileEntryCapped(zos, "stopdumps/" + sd.getName(), sd, MAX_STOPDUMP_BYTES);
+            }
+
+            File events = Se64MemoryLog.file(filesDir);
+            if (events.isFile() && events.length() > 0) {
+                putFileEntryCapped(zos, "memory-events.txt", events, Se64MemoryLog.LIMIT);
             }
 
             File vkStatus = new File(runDir, "logs/vk_driver_active.txt");

@@ -2687,7 +2687,7 @@ public class Se64LauncherActivity extends Activity {
 
     private void launchExportLogPicker() {
         File runDir = new File(getObbDir(), "run");
-        if (!Se64LogExporter.hasExportableLogs(runDir)) {
+        if (!Se64LogExporter.hasExportableLogs(runDir, getFilesDir())) {
             setStatus(getString(R.string.se64_export_log_empty), COL_WARN);
             return;
         }
@@ -2712,7 +2712,7 @@ public class Se64LauncherActivity extends Activity {
                 Se64LogExporter.ExportStats stats;
                 try (java.io.OutputStream out = getContentResolver().openOutputStream(targetUri, "w")) {
                     if (out == null) throw new IOException("Cannot open output stream");
-                    stats = Se64LogExporter.writeGitHubLogZip(out, header, runDir);
+                    stats = Se64LogExporter.writeGitHubLogZip(out, header, runDir, getFilesDir());
                 }
                 final long kb = Math.max(1L, (stats.zipBytes + 1023L) / 1024L);
                 final int sdCount = stats.stopdumpCount;
