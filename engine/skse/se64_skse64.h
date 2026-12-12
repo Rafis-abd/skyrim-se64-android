@@ -7597,8 +7597,7 @@ static inline int se64_skse_tr_call64(SeCpu *c, uint64_t va, unsigned n, uint64_
     return se64_coop_guest_call64(c, &cc, rax) == SE64_WH_OK ? 0 : -1;
 }
 
-typedef struct Se64SkseUiArg64 { uint8_t type; uint8_t b; double num; char *s; } Se64SkseUiArg64; /* type: GFXV_VT_* */
-typedef struct Se64SkseUiOp64 { uint8_t kind; char menu[64]; char *target; uint32_t argc; Se64SkseUiArg64 *args; } Se64SkseUiOp64;
+#include "se64_mcm_image64.h"
 #define SE64_SKSE_VA_MOVIE_INVOKE_ARGS UINT64_C(0x14100b7d0) /* GFxMovieView vtbl +0xB8 target (checked live) */
 #define SE64_SKSE_UIQ_CAP      512u
 #define SE64_SKSE_UI_SCRATCH   (256u * 1024u)
@@ -7677,6 +7676,11 @@ static inline int se64_skse_ui_write_arg64(SeCpu *c, Se64SkseUiBump64 *b, uint64
 }
 /* executes one queued op on the main thread; returns 1 executed, 0 skipped */
 static inline int se64_skse_ui_exec64(Se64SkseRuntime64 *rt, SeCpu *c, const Se64SkseUiOp64 *op) {
+    Se64SkseUiOp64 cleanup;
+    if (se64_mcm_logo_cleanup(op, &cleanup)) {
+        fprintf(stderr, "skse_ui MCM skipping Immersive Armors logo source=%s\n", op->args[0].s);
+        op = &cleanup;
+    }
     if (!rt->ui_scratch_va) {
         uint64_t blk = 0u;
         if (se64_skse_tr_call64(c, SE64_SKSE_VA_MEMORY_ALLOCATE, 4u, SE64_SKSE_VA_MEMORY_MANAGER, SE64_SKSE_UI_SCRATCH, 16u, 1u, &blk) || !blk)
