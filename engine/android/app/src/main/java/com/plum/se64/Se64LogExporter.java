@@ -47,6 +47,11 @@ final class Se64LogExporter {
         boolean hasDriverLog;
     }
 
+    static String apkLine(String version, boolean lazy, String cert) {
+        return "APK: " + version + " | Engine: " + (lazy ? "Lazy JIT" : "Expert AOT")
+                + " | cert SHA-256: " + cert + "\n";
+    }
+
     private Se64LogExporter() {}
 
     static String suggestedZipFilename() {

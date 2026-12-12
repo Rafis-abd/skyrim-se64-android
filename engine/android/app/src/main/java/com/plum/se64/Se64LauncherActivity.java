@@ -2628,9 +2628,7 @@ public class Se64LauncherActivity extends Activity {
                 + (vkRes.driverDir != null && !vkRes.driverDir.isEmpty() ? (" | " + vkRes.driverDir + vkRes.libraryName) : "");
         StringBuilder sb = new StringBuilder();
         sb.append("=== Skyrim SE64 Diagnostics ===\n");
-        sb.append("APK: ").append(verStr).append(" | Engine: ")
-                .append(" | cert SHA-256: ").append(Se64Signer.installed(this))
-                .append(isLazyJitBuild() ? "Lazy JIT" : "Expert AOT").append('\n');
+        sb.append(Se64LogExporter.apkLine(verStr, isLazyJitBuild(), Se64Signer.installed(this)));
         sb.append("Device: ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
                 .append(" (Android ").append(android.os.Build.VERSION.RELEASE)
                 .append(", SDK ").append(android.os.Build.VERSION.SDK_INT).append(")\n");
