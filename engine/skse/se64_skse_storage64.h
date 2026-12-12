@@ -2006,13 +2006,15 @@ static inline void se64_skse_movie_event64(Se64SkseStorageStore64 *st, const cha
 /* AIM 1.14 locks before OpenCustomMenu. Only OnSelect(-1) unlocks a cancelled
  * list. OnUnloadMenu unregisters the listeners. Never broadcast a failure to
  * other subscribers or invent a text result (OnTextChanged means success). */
-static inline int se64_skse_cancel_list_open64(Se64SkseStorageStore64 *st, const char *path) {
-    if (!st || !st->initialized || se64_skse_strcasecmp64(path, "listmenu")) return 0;
+/* -2 = view ready, -1 = cancel, otherwise the original zero-based plugin index.
+ * Return -1 for missing/ambiguous registrations and 0 for backpressure. */
+static inline int se64_skse_list_event64(Se64SkseStorageStore64 *st, int index, const char *text) {
+    if (!st || !st->initialized) return -1;
     static const char *const events[] = {"UIListMenu_SelectItem", "UIListMenu_CloseMenu",
         "UIListMenu_LoadMenu", "UIListMenu_SelectItemText"};
     static const char *const callbacks[] = {"OnSelect", "OnUnloadMenu", "OnLoadMenu", "OnSelectText"};
     const Se64SkseListener64 *match[4] = {0};
-    int queued = 0;
+    int queued = -1;
     pthread_mutex_lock(&st->mu);
     for (uint32_t i = 0; i < SE64_SKSE_STOR_MAX_LISTENERS; ++i) {
         const Se64SkseListener64 *l = &st->listeners[i];
@@ -2026,9 +2028,20 @@ static inline int se64_skse_cancel_list_open64(Se64SkseStorageStore64 *st, const
     }
     for (unsigned j = 0; j < 4; ++j)
         if (!match[j] || match[j]->vm_handle != match[0]->vm_handle) goto done;
-    if (st->queue_count + 2u > sizeof(st->queue) / sizeof(st->queue[0])) goto done;
-    se64_skse_movie_callback64(st, match[0], events[0], "-1", -1.0f, 0u);
-    se64_skse_movie_callback64(st, match[1], events[1], "", 0.0f, 0u);
+    unsigned need = index == -2 ? 1u : index == -1 ? 2u : 3u;
+    if (st->queue_count + need > sizeof(st->queue) / sizeof(st->queue[0])) {
+        queued = 0;
+        goto done;
+    }
+    if (index == -2) {
+        se64_skse_movie_callback64(st, match[2], events[2], "", 0, 0);
+    } else {
+        char key[16];
+        snprintf(key, sizeof key, "%d", index);
+        if (index >= 0) se64_skse_movie_callback64(st, match[3], events[3], text, 0, 0);
+        se64_skse_movie_callback64(st, match[0], events[0], key, (float)index, 0);
+        se64_skse_movie_callback64(st, match[1], events[1], "", 0, 0);
+    }
     queued = 1;
 done:
     pthread_mutex_unlock(&st->mu);

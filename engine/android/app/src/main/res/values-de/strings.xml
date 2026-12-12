@@ -149,4 +149,7 @@
     </string-array>
     <string name="se64_ui_ae_hint">70 Creation-Club-Inhalte aktivieren</string>
     <string name="se64_zip_incomplete">Ungültige oder unvollständige ZIP-Datei: %1$s. Bitte den Download prüfen und erneut versuchen.</string>
+    <string name="aim_title">AddItemMenu · Plugin wählen</string>
+    <string name="aim_loading">Plugins werden geladen…</string>
+    <string name="aim_empty">Keine Plugins gefunden</string>
 </resources>

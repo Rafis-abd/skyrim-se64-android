@@ -69,6 +69,7 @@ public class Se64Activity extends SDLActivity {
     private boolean l3ButtonHeld; /* tracks L3 for L3+R3 native Skyrim Co-op MessageBoxMenu chord */
     private int extraButtonCKeyCode; /* mapped Android KeyEvent.KEYCODE_* for handheld M1 (KEYCODE_BUTTON_C), 0=off */
     private int extraButtonZKeyCode; /* mapped Android KeyEvent.KEYCODE_* for handheld M2 (KEYCODE_BUTTON_Z), 0=off */
+    private Se64AimList aimList;
     private Se64SkseUiShmBridge ctxShmBridge; /* lock-free live game-context telemetry for adaptive touch */
     private Se64PerfCtlBridge perfCtlBridge;  /* nt85: live color grade + ADPF/thermal/VFS telemetry */
     private int timedAutosaveMin;
@@ -438,6 +439,7 @@ public class Se64Activity extends SDLActivity {
     // The transparent controller overlay consumes fingers. Physical mouse
     // buttons/motion and gamepad axes belong to SDL's actual surface instead.
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (aimList != null && aimList.visible()) return super.dispatchTouchEvent(event);
         if ((event.getSource() & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
                 && mSurface != null) return mSurface.onTouch(mSurface, event);
         if (touchControls != null && event.getActionMasked() == MotionEvent.ACTION_DOWN)
@@ -453,6 +455,7 @@ public class Se64Activity extends SDLActivity {
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (aimList != null && aimList.visible()) return true;
         if (touchControls != null && fromGamepad(event)) touchControls.setPadHidden(true);
         if ((event.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK)
             return SDLControllerManager.handleJoystickMotionEvent(event);
@@ -577,6 +580,7 @@ public class Se64Activity extends SDLActivity {
         initSkseOverlayIfPresent();
         initInGameMenuOverlay();
         ctxShmBridge = new Se64SkseUiShmBridge(runDir);
+        aimList = new Se64AimList(mLayout, runDir);
         if (ctxShmBridge.readSnapshot(bootProgressShmSnap)) {
             bootProgressShmInitSeq = bootProgressShmSnap.seq;
             bootProgressShmInitMs = bootProgressShmSnap.updatedMs;
@@ -957,6 +961,7 @@ public class Se64Activity extends SDLActivity {
     }
 
     @Override protected void onDestroy() {
+        if (aimList != null) aimList.stop();
         lifecycle.resumed(false);
         lifecycle.focused(false);
         lifecycle.surface(false);
@@ -1036,6 +1041,7 @@ public class Se64Activity extends SDLActivity {
     }
     @Override public void superOnBackPressed() { onBackPressed(); }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (aimList != null && aimList.visible() && aimList.key(event)) return true;
         int keyCode = event.getKeyCode();
         int action = event.getAction();
 

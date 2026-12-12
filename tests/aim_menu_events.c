@@ -27,7 +27,7 @@ int main(void) {
     listen(42, "UIListMenu_LoadMenu", "OnLoadMenu");
     listen(42, "UIListMenu_CloseMenu", "OnUnloadMenu");
     listen(42, "UIListMenu_SelectItemText", "OnSelectText");
-    assert(!se64_skse_cancel_list_open64(&st, "listmenu"));
+    assert(se64_skse_list_event64(&st, -1, NULL) <= 0);
     listen(42, "UIListMenu_SelectItem", "OnSelect");
     char text[] = "Skyrim.esm";
     se64_skse_movie_event64(&st, "UIListMenu_LoadMenu", "", 0, 0);
@@ -41,23 +41,22 @@ int main(void) {
     expect("OnUnloadMenu", "UIListMenu_CloseMenu", "", 0);
     assert(!st.queue_count);
 
-    assert(!se64_skse_cancel_list_open64(&st, "textentrymenu"));
     st.queue_head = 127;
     st.queue_count = 127;
-    assert(!se64_skse_cancel_list_open64(&st, "listmenu") && st.queue_count == 127);
+    assert(se64_skse_list_event64(&st, -1, NULL) <= 0 && st.queue_count == 127);
     st.queue_count = 0;
     listen(99, "UIListMenu_CloseMenu", "Observer");
-    assert(se64_skse_cancel_list_open64(&st, "listmenu"));
+    assert(se64_skse_list_event64(&st, -1, NULL) == 1);
     expect("OnSelect", "UIListMenu_SelectItem", "-1", -1);
     expect("OnUnloadMenu", "UIListMenu_CloseMenu", "", 0);
     listen(99, "UIListMenu_CloseMenu", "OnUnloadMenu");
-    assert(!se64_skse_cancel_list_open64(&st, "listmenu") && !st.queue_count);
+    assert(se64_skse_list_event64(&st, -1, NULL) <= 0 && !st.queue_count);
     se64_skse_listener_remove64(&st, SE64_SKSE_LISTEN_MODEV, 42, 0, NULL, 0);
     se64_skse_movie_event64(&st, "UIListMenu_SelectItem", "8", 1, 0);
     assert(!st.queue_count);
     listen(42, "UITextEntryMenu_TextChanged", "OnTextChanged");
     listen(42, "UITextEntryMenu_CloseMenu", "OnUnloadMenu");
-    assert(!se64_skse_cancel_list_open64(&st, "textentrymenu") && !st.queue_count);
+    assert(!st.queue_count);
     se64_skse_movie_event64(&st, "UITextEntryMenu_TextChanged", "搜索", 0, 0);
     se64_skse_movie_event64(&st, "UITextEntryMenu_CloseMenu", "", 0, 0);
     expect("OnTextChanged", "UITextEntryMenu_TextChanged", "搜索", 0);

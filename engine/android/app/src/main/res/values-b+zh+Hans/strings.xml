@@ -149,4 +149,7 @@
     </string-array>
     <string name="se64_ui_ae_hint">启用 70 项创意俱乐部内容</string>
     <string name="se64_zip_incomplete">ZIP 文件无效或不完整：%1$s。请检查下载的文件后重试。</string>
+    <string name="aim_title">AddItemMenu · 选择插件</string>
+    <string name="aim_loading">正在加载插件…</string>
+    <string name="aim_empty">未找到插件</string>
 </resources>
