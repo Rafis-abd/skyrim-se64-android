@@ -24,6 +24,7 @@
 
 #include "se64_skse_offsets64.h"
 #include "se64_skse_storage64.h"
+#include "se64_aim_list64.h"
 #include "se64_skse_scaleform64.h"
 #include "se64_skse_jcontainers64.h"
 #include "se64_skse_mcm64.h"
@@ -1962,6 +1963,7 @@ typedef struct Se64SkseRuntime64 {
     uint8_t               pins_verified;
     uint8_t               papyrus_registered;
     uint8_t               translations_state; /* 0 pending, 1 imported, 2 refused (pins/arg) */
+    Se64AimList           aim_list;
     uint8_t               close_custom_pending;
     uint64_t              ui_scratch_va;      /* UI.Invoke/Set executor scratch (engine heap, 256 KiB) */
     uint32_t              ui_ops_done, ui_ops_skipped;
@@ -7012,12 +7014,10 @@ static inline int se64_skse_dispatch_wave7_64(
             return 1;
         }
         case SE64_FN_UI_OPEN_CUSTOM_MENU: {
-            /* No CustomMenu IMenu factory/LoadMovie adapter yet. Papyrus
-             * returns void, so report failure via the waiting list protocol. */
             char path[128] = {0};
             if (pcount) (void)se64_skse_read_var_string64(c, pvars[0], path, sizeof(path));
-            int cancelled = se64_skse_cancel_list_open64(st, path);
-            fprintf(stderr, "skse_ui OpenCustomMenu unavailable: no movie factory, list_cancel_queued=%d\n", cancelled);
+            if (!se64_skse_strcasecmp64(path, "listmenu")) se64_aim_open(&rt->aim_list);
+            else fprintf(stderr, "skse_ui unsupported CustomMenu movie\n");
             return 1;
         }
         case SE64_FN_UI_CLOSE_CUSTOM_MENU:
@@ -7677,6 +7677,16 @@ static inline int se64_skse_ui_write_arg64(SeCpu *c, Se64SkseUiBump64 *b, uint64
 }
 /* executes one queued op on the main thread; returns 1 executed, 0 skipped */
 static inline int se64_skse_ui_exec64(Se64SkseRuntime64 *rt, SeCpu *c, const Se64SkseUiOp64 *op) {
+    if (op->kind == 1 && op->target && !strcmp(op->menu, "CustomMenu") &&
+        !strcmp(op->target, "_root.listMenu.LM_AddTreeEntries") && se64_aim_active(&rt->aim_list)) {
+        const char *rows[AIM_ROWS];
+        if (op->argc > AIM_ROWS) return 0;
+        for (uint32_t i = 0; i < op->argc; ++i) {
+            if (op->args[i].type != SE64_SKSE_GFXV_VT_STRING) return 0;
+            rows[i] = op->args[i].s;
+        }
+        return se64_aim_publish(&rt->aim_list, rows, op->argc);
+    }
     if (!rt->ui_scratch_va) {
         uint64_t blk = 0u;
         if (se64_skse_tr_call64(c, SE64_SKSE_VA_MEMORY_ALLOCATE, 4u, SE64_SKSE_VA_MEMORY_MANAGER, SE64_SKSE_UI_SCRATCH, 16u, 1u, &blk) || !blk)
@@ -7951,6 +7961,7 @@ static inline int se64_skse_handle_papyrus_dispatch64(Se64SkseRuntime64 *rt, SeC
                     }
                 }
             }
+            if (!se64_skse_strcasecmp64(mname, "CustomMenu") && se64_aim_active(&rt->aim_list)) is_open = 1;
             se64_skse_write_var_bool64(c, result_var, is_open);
             break;
         }
@@ -10265,6 +10276,9 @@ static inline void se64_skse_on_present64(Se64SkseRuntime64 *rt, SeCpu *c, uint6
         rt->last_tr_try_ns = now_ns;
         se64_skse_import_translations64(rt, c);
     }
+    if (se64_aim_active(&rt->aim_list) && __atomic_exchange_n(&rt->close_custom_pending, 0u, __ATOMIC_ACQ_REL))
+        se64_aim_finish(&rt->aim_list); /* AIM hotkey handler sends its own CloseMenu and Unlock */
+    se64_aim_poll(&rt->aim_list, &rt->storage, now_ns);
     se64_skse_ui_drain64(rt, c);
     se64_skse_dispatch_events64(rt, c);
 
@@ -10337,6 +10351,7 @@ static inline int se64_skse_dispatch64(Se64SkseRuntime64 *rt, SeCpu *c, uint64_t
 
 static inline void se64_skse_destroy64(Se64SkseRuntime64 *rt) {
     if (!rt) return;
+    se64_aim_detach(&rt->aim_list);
     se64_skse_storage_destroy64(&rt->storage);
     se64_jc_destroy64(&rt->jc);
     se64_mcm_destroy64(&rt->mcm);

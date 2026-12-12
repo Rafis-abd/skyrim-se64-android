@@ -158,4 +158,7 @@
     <string name="update_backup">Back up saves and mod profiles outside the app and verify the copies before updating.</string>
     <string name="update_page">GitHub releases</string>
     <string name="update_browser">No browser available.</string>
+    <string name="aim_title">AddItemMenu · Choose a plugin</string>
+    <string name="aim_loading">Loading plugins…</string>
+    <string name="aim_empty">No plugins found</string>
 </resources>
