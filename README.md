@@ -248,7 +248,7 @@ python3 scripts/audit-clean-tree.py
 
 ### Official Lazy release gate
 Maintainers must set `SE64_RELEASE_TAG` to the reviewed tag (for example
-`v0.2.6-lazy`) and use a fresh output directory and the release keystore.
+`v0.2.7-lazy`) and use a fresh output directory and the release keystore.
 Update the identity in `scripts/verify-release.sh` with each version bump.
 Lazy GitHub tag builds also derive the tag from GITHUB_REF. Only use the
 verified output for distribution. Untagged local builds and workflow
