@@ -13,7 +13,7 @@ final class Se64AimList implements Runnable {
     private ListView list;
     private View previous;
     private int shown;
-    private boolean stopped;
+    private boolean stopped, paused;
 
     Se64AimList(ViewGroup root, File run) {
         this.root = root;
@@ -33,10 +33,19 @@ final class Se64AimList implements Runnable {
 
     boolean visible() { return panel != null; }
 
+    void setPaused(boolean value) {
+        paused = value;
+        if (value && channel != null) {
+            channel.cancel(channel.request());
+            hide();
+        }
+    }
+
     public void run() {
         if (stopped) return;
         int request = channel.request();
-        if (request != shown) {
+        if (paused) channel.cancel(request);
+        else if (request != shown) {
             if (request == 0) hide();
             else try {
                 String[] rows = channel.rows(request);
@@ -46,6 +55,7 @@ final class Se64AimList implements Runnable {
                 hide();
             }
         }
+        if (!paused && visible() && panel.isShown()) channel.pulse(shown);
         root.postDelayed(this, 80);
     }
 

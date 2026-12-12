@@ -895,6 +895,7 @@ public class Se64Activity extends SDLActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (aimList != null) aimList.setPaused(false);
         applyImmersiveFullscreen();
         boolean focused = hasWindowFocus();
         Se64FocusResume.onResume(focused, focusTarget(null));
@@ -907,6 +908,7 @@ public class Se64Activity extends SDLActivity {
 
     @Override
     protected void onPause() {
+        if (aimList != null) aimList.setPaused(true);
         lifecycle.resumed(false);
         publishLifecycle("pause");
         stopCoopSidecar();

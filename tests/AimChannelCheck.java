@@ -56,12 +56,18 @@ public class AimChannelCheck {
                     channel.select(req, rows.length);
                     if (round++ == 0) {
                         previous = req;
+                        for (int i = 0; i < 90; i++) {
+                            channel.pulse(req);
+                            Thread.sleep(80);
+                        }
                         channel.select(req, 1);
+                        channel.pulse(req);
                     } else {
                         channel.select(previous, 0);
                         Thread.sleep(75);
                         if (channel.request() != req) throw new AssertionError("stale reply");
                         channel.cancel(req);
+                        channel.pulse(req);
                     }
                 }
                 last = req;

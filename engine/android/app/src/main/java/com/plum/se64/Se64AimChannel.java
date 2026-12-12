@@ -54,6 +54,13 @@ final class Se64AimChannel {
     private void send(int request, int code) {
         if (request != 0 && request == request()) page.putInt(4, (request & ~MASK) | code);
     }
+    // A pulse must never overwrite a pending selection or cancellation.
+    void pulse(int request) {
+        if (loading(request)) return;
+        int reply = page.getInt(4);
+        if ((reply & ~MASK) != (request & ~MASK) || (reply & MASK) < 514) return;
+        send(request, (reply & MASK) == MASK ? 515 : (reply & MASK) + 1);
+    }
     void ready(int request) { if (loading(request)) send(request, 514); }
     void cancel(int request) { send(request, 513); }
     void select(int request, int index) {

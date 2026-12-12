@@ -3,6 +3,7 @@
 #include "se64_skse_storage64.h"
 #include <sys/mman.h>
 #include <fcntl.h>
+#include <time.h>
 
 /* Single writer in each direction. High 22 bits identify an open, low
  * ten bits encode row count or reply. See Se64AimChannel.java. */
@@ -69,6 +70,26 @@ static inline int se64_aim_publish(Se64AimList *list, const char *const *rows, u
     return 1;
 }
 
+/* UIMenuBase waits in script time. Only after OnLoadMenu has published
+ * the rows and Android confirms display, keep this present in the modal
+ * menu. The Android UI thread owns input independently of guest frames.
+ * No script/clock changes. Losing the presenter releases the wait. */
+static inline uint32_t se64_aim_modal_reply(Se64AimList *list, uint32_t code) {
+    const struct timespec interval = { 0, 10000000 };
+    unsigned stale = 0;
+    for (unsigned tick = 0; tick < 6000; ++tick) {
+        nanosleep(&interval, NULL);
+        uint32_t reply = __atomic_load_n(&list->page->reply, __ATOMIC_ACQUIRE);
+        if ((reply & ~AIM_MASK) != list->token) return AIM_CANCEL;
+        uint32_t next = reply & AIM_MASK;
+        if (next <= AIM_CANCEL) return next ? next : AIM_CANCEL;
+        if (next != code) stale = 0;
+        else if (++stale >= 150) return AIM_CANCEL;
+        code = next;
+    }
+    return AIM_CANCEL;
+}
+
 static inline void se64_aim_poll(Se64AimList *list, Se64SkseStorageStore64 *st, uint64_t ns) {
     if (!se64_aim_active(list)) return;
     if (!list->started && !list->cancelling) {
@@ -83,6 +104,8 @@ static inline void se64_aim_poll(Se64AimList *list, Se64SkseStorageStore64 *st, 
     }
     uint32_t reply = list->page ? __atomic_load_n(&list->page->reply, __ATOMIC_ACQUIRE) : 0;
     uint32_t code = (reply & ~AIM_MASK) == list->token ? reply & AIM_MASK : 0;
+    if (list->published && !list->cancelling && code > AIM_READY)
+        code = se64_aim_modal_reply(list, code);
     if (code == AIM_CANCEL || (!list->published && ns > list->started &&
         ns - list->started > UINT64_C(10000000000))) list->cancelling = 1;
     int rc = 0;

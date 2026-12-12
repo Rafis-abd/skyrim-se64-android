@@ -68,6 +68,18 @@ int main(void) {
     event("OnSelect", "-1", -1);
     event("OnUnloadMenu", "", 0);
     assert(!se64_aim_active(&list));
+    /* Lost presenter after display. No more pulses or input. */
+    se64_aim_open(&list);
+    poll_once();
+    list.page->reply = list.token | AIM_READY;
+    poll_once();
+    event("OnLoadMenu", "", 0);
+    assert(se64_aim_publish(&list, rows, n));
+    list.page->reply = list.token | (AIM_READY + 1);
+    poll_once();
+    assert(!se64_aim_active(&list));
+    event("OnSelect", "-1", -1);
+    event("OnUnloadMenu", "", 0);
     se64_aim_detach(&list);
     pthread_mutex_destroy(&st.mu);
     for (unsigned i = 0; i < n; ++i) free((void *)rows[i]);
