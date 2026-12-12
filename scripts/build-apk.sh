@@ -266,6 +266,7 @@ docker run --rm --network none \
   -e "SE64_MODE=$MODE" \
   -e "SE64_JOBS=$JOBS" \
   -e "SE64_STAGE=$STAGE" \
+  -e SE64_RELEASE_TAG -e GITHUB_REF \
   -e "SE64_VERSION_NAME=$VERSION_NAME" \
   -e "SE64_VERSION_CODE=$VERSION_CODE" \
   -e "SE64_KEY_ALIAS=$KEY_ALIAS" \

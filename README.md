@@ -245,3 +245,11 @@ python3 scripts/audit-clean-tree.py
 - SE64 recompiler, runtime, Android app, and Co-op server are licensed under the **MIT License** (see [LICENSE](LICENSE)).
 - Third-party open-source components (DXVK-Native, SDL2, Berkeley SoftFloat-3e, FFmpeg 6.1.2, Rust crates) retain their respective licenses—see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - *The Elder Scrolls V: Skyrim* is a trademark of ZeniMax Media Inc. / Bethesda Softworks LLC. This project is an independent open-source clean-room compatibility & recompilation tool and is not affiliated with or endorsed by Bethesda, ZeniMax, or GOG.
+
+### Official Lazy release gate
+Maintainers must set `SE64_RELEASE_TAG` to the reviewed tag (for example
+`v0.2.6-lazy`) and use a fresh output directory and the release keystore.
+Update the identity in `scripts/verify-release.sh` with each version bump.
+Lazy GitHub tag builds also derive the tag from GITHUB_REF. Only use the
+verified output for distribution. Untagged local builds and workflow
+artifacts are for self-build use only. Keep your own signing key for updates.

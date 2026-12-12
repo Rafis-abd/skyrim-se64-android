@@ -25,6 +25,17 @@ MODE="${SE64_MODE:-expert}"
 VERSION_NAME="${SE64_VERSION_NAME:-0.2.6-se64}"
 VERSION_CODE="${SE64_VERSION_CODE:-23}"
 
+release=${SE64_RELEASE_TAG-}
+if [[ ${GITHUB_REF-} == refs/tags/v* && $MODE == lazy ]]; then
+  release=${GITHUB_REF#refs/tags/}
+fi
+if [[ -n $release ]]; then
+  [[ $MODE == lazy && -s /keystore.jks ]] || { echo "Official build requires lazy mode and release keystore" >&2; exit 2; }
+  verify_release() { bash "$REPO/scripts/verify-release.sh" "$release" "$VERSION_NAME" "$VERSION_CODE" "$@"; }
+  verify_release
+  [[ ! -e $OUT/skyrim-se64-android-lazy.apk && ! -e $OUT/SHA256SUMS.txt ]] || { echo "Use a fresh release output directory" >&2; exit 2; }
+fi
+
 if [ "$MODE" != "expert" ] && [ "$MODE" != "lazy" ]; then
   echo "ERROR: Invalid SE64_MODE='$MODE' (expected 'expert' or 'lazy')" >&2
   exit 2
@@ -880,6 +891,7 @@ PY
     KEY_PASS="${SE64_KEY_PASS:-pass:android}"
     if [ -s /keystore.jks ]; then
       KS="/keystore.jks"
+    elif [[ -n $release ]]; then exit 2
     elif [ ! -s "$KS" ]; then
       keytool -genkeypair -keystore "$KS" -storepass android -keypass android \
         -alias androiddebugkey -dname "CN=SE64 Local Build,O=SE64,C=US" \
@@ -890,10 +902,19 @@ PY
     else
       FINAL_APK="$OUT/skyrim-se64-android.apk"
     fi
+    destination=$FINAL_APK
+    if [[ -n $release ]]; then FINAL_APK="$APK_WORK/candidate.apk"; fi
     "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
       --ks-pass "$KS_PASS" --key-pass "$KEY_PASS" \
       --out "$FINAL_APK" "$APK_WORK/unsigned.apk"
-    "$BT/apksigner" verify --print-certs --verbose "$FINAL_APK" > "$OUT/apksigner_verify.txt"
+    if [[ -n $release ]]; then
+      verify_release "$FINAL_APK" "$BT" > "$APK_WORK/verified.txt"
+      cp "$APK_WORK/verified.txt" "$OUT/apksigner_verify.txt"
+      mv "$FINAL_APK" "$destination"
+      FINAL_APK=$destination
+    else
+      "$BT/apksigner" verify --print-certs --verbose "$FINAL_APK" > "$OUT/apksigner_verify.txt"
+    fi
     "$BT/aapt2" dump badging "$FINAL_APK" | sed -n '1,3p'
     (cd "$OUT" && sha256sum "$(basename "$FINAL_APK")" > SHA256SUMS.txt)
     echo "SUCCESS: $FINAL_APK"

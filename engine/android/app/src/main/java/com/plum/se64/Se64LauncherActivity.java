@@ -2626,6 +2626,7 @@ public class Se64LauncherActivity extends Activity {
         StringBuilder sb = new StringBuilder();
         sb.append("=== Skyrim SE64 Diagnostics ===\n");
         sb.append("APK: ").append(verStr).append(" | Engine: ")
+                .append(" | cert SHA-256: ").append(Se64Signer.installed(this))
                 .append(isLazyJitBuild() ? "Lazy JIT" : "Expert AOT").append('\n');
         sb.append("Device: ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
                 .append(" (Android ").append(android.os.Build.VERSION.RELEASE)

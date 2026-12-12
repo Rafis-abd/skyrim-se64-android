@@ -202,6 +202,7 @@ $dockerArgs += @(
     "-e", "SE64_MODE=$Mode",
     "-e", "SE64_JOBS=$Jobs",
     "-e", "SE64_STAGE=$Stage",
+    "-e", "SE64_RELEASE_TAG", "-e", "GITHUB_REF",
     "-e", "SE64_VERSION_NAME=$Version",
     "-e", "SE64_VERSION_CODE=$VersionCode",
     "-e", "SE64_KEY_ALIAS=$KeyAlias",
