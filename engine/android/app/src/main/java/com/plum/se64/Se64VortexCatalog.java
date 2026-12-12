@@ -2024,6 +2024,15 @@ public final class Se64VortexCatalog {
             if (mod == null) continue;
             for (StagedFile sf : mod.files) {
                 String low = sf.relPath.toLowerCase(Locale.ROOT);
+                // The generated AIM script only declares natives. Keep the mod's
+                // Papyrus menu initialization regardless of core priority.
+                if ("scripts/additemmenuse.pex".equals(low)) {
+                    if ("se64-skse-core".equals(modId)) {
+                        if (plan.fileWinnerModId.containsKey(low)) continue;
+                    } else if ("se64-skse-core".equals(plan.fileWinnerModId.get(low))) {
+                        modsByLowerFile.remove(low);
+                    }
+                }
                 plan.fileWinnerModId.put(low, modId);
                 plan.fileWinnerRelPath.put(low, sf.relPath);
                 List<String> owners = modsByLowerFile.get(low);
