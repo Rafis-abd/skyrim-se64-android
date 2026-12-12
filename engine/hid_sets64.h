@@ -33,6 +33,18 @@ static inline int se_hid_native_inventory64(void*raw){
  if(p->raw_count<0||p->bus_count<0)return -1;
  return p->raw_count||p->bus_count?1:0;
 }
+/* Android routes keys, pointers and controllers through SDL/DirectInput
+ * and XInput. No raw HID interfaces are exported to SetupAPI. A nonempty
+ * Linux inventory does not add a guest device. Keep inventory failures. */
+static inline int se_hid_android_projection64(void *ctx){
+ int result=se_hid_native_inventory64(ctx);
+ return result<0 ? result : 0;
+}
+#ifdef __ANDROID__
+#define SE_HID_PLATFORM_INVENTORY64 se_hid_android_projection64
+#else
+#define SE_HID_PLATFORM_INVENTORY64 se_hid_native_inventory64
+#endif
 static inline SeHidSet64*se_hid_set64(SeHidSets64*p,uint64_t handle){
  if(!p||handle<SE_HID_SET_BASE||(handle-SE_HID_SET_BASE)%16)return NULL;uint64_t i=(handle-SE_HID_SET_BASE)/16;
  return i<p->count&&p->sets[i].active?&p->sets[i]:NULL;

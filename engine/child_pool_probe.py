@@ -618,7 +618,7 @@ static int child_hid_enum_interfaces(SeCpu*c){
 static int child_hid_get_class_devs(SeCpu*c){
  SeExecutionTurn*turn=c->execution_context;
  if(!child_dispatch_armed||!turn||!turn->held){c->rip=UINT64_C(0x7001001640);return c->error=SE_TARGET;}
- SeHidNativeSnapshot64 native={.raw_path="/sys/class/hidraw",.bus_path="/sys/bus/hid/devices"};uint64_t pc=c->rip;int rc=se_hid_get_class_devs_import(c,&child_hid_sets,se_hid_native_inventory64,&native);
+ SeHidNativeSnapshot64 native={.raw_path="/sys/class/hidraw",.bus_path="/sys/bus/hid/devices"};uint64_t pc=c->rip;int rc=se_hid_get_class_devs_import(c,&child_hid_sets,SE_HID_PLATFORM_INVENTORY64,&native);
  static SeDrvLog64 drvlog_hid_get_class_devs;if(se64_hot_log_take64(&drvlog_hid_get_class_devs,rc)){fprintf(stderr,"original_SetupDiGetClassDevsW callsite=0x%llx result=0x%llx status=%d native_raw=%d native_bus=%d errno=%d HID_projection_only_not_global_empty=1\n",(unsigned long long)pc,(unsigned long long)c->r[0],rc,native.raw_count,native.bus_count,native.native_errno);se64_log_tick64();}return rc;
 }
 '''
