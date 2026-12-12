@@ -87,6 +87,37 @@ final class Se64AimList implements Runnable {
         channel.ready(request);
     }
 
+    // Android can deliver a controller D-pad as a joystick hat, key events, or both.
+    private int hat;
+    private long lastMove = -1;
+    private boolean lastWasHat;
+
+    private void move(int direction, long time, boolean fromHat) {
+        if (list.getCount() == 0) return;
+        if (lastMove >= 0 && fromHat != lastWasHat && Math.abs(time - lastMove) < 60) return;
+        lastMove = time;
+        lastWasHat = fromHat;
+        int position = list.getSelectedItemPosition();
+        list.requestFocusFromTouch();
+        list.setSelection(Math.max(0, Math.min(list.getCount() - 1, position + direction)));
+    }
+
+    boolean motion(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_MOVE &&
+                event.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
+            for (int i = 0; i <= event.getHistorySize(); i++) {
+                boolean current = i == event.getHistorySize();
+                float y = current ? event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+                        : event.getHistoricalAxisValue(MotionEvent.AXIS_HAT_Y, i);
+                int next = y > .5f ? 1 : y < -.5f ? -1 : 0;
+                if (next != 0 && next != hat)
+                    move(next, current ? event.getEventTime() : event.getHistoricalEventTime(i), true);
+                hat = next;
+            }
+        }
+        return true;
+    }
+
     boolean key(KeyEvent e) {
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN) return false;
@@ -99,8 +130,7 @@ final class Se64AimList implements Runnable {
                     else channel.select(shown, list.getSelectedItemPosition());
                     break;
                 case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN:
-                    list.requestFocusFromTouch();
-                    list.onKeyDown(k, e);
+                    move(k == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1, e.getEventTime(), false);
                     break;
             }
         }
@@ -111,6 +141,8 @@ final class Se64AimList implements Runnable {
         if (panel != null) root.removeView(panel);
         panel = null;
         list = null;
+        hat = 0;
+        lastMove = -1;
         shown = 0;
         if (previous != null) previous.requestFocus();
         previous = null;

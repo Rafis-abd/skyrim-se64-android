@@ -455,7 +455,7 @@ public class Se64Activity extends SDLActivity {
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
-        if (aimList != null && aimList.visible()) return true;
+        if (aimList != null && aimList.visible()) return aimList.motion(event);
         if (touchControls != null && fromGamepad(event)) touchControls.setPadHidden(true);
         if ((event.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK)
             return SDLControllerManager.handleJoystickMotionEvent(event);
