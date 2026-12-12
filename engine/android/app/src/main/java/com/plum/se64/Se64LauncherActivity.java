@@ -1338,7 +1338,9 @@ public class Se64LauncherActivity extends Activity {
         right.addView(makeFieldLabel(getString(R.string.se64_extra_btn_section)), topMargin(8));
         List<String> extraLabels = new ArrayList<>();
         for (Se64ConfigStore.ExtraButtonAction a : Se64ConfigStore.ExtraButtonAction.values()) {
-            extraLabels.add(a.label(isDe()));
+            int group = a.ordinal() - Se64ConfigStore.ExtraButtonAction.F1.ordinal() + 1;
+            extraLabels.add(group >= 1 && group <= 4
+                    ? getString(R.string.se64_extra_group, group) : a.label(isDe()));
         }
         LinearLayout extraRow = new LinearLayout(this);
         extraRow.setOrientation(LinearLayout.HORIZONTAL);

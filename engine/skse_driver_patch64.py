@@ -92,6 +92,13 @@ def patch_driver(src_text: str) -> str:
         raise RuntimeError('Missing second destroy64 anchor')
     out = out.replace(d2, d2_rep, 1)
 
+    # Observe real DirectInput edges once, when the child creates its input backend.
+    anchor = 'if(!child_input)return c->error=SE_MEMORY;}'
+    if out.count(anchor) != 1:
+        raise RuntimeError('Missing or ambiguous DirectInput creation anchor')
+    out = out.replace(anchor, anchor[:-1] +
+                      'se_dinput8_set_key_observer(child_input,se64_skse_note_keyboard64);}')
+
     # 5. Wire XInput gamepad edges into SKSE Scaleform GetLastKeycode/GetLastControl
     xp_decl_anchor = 'static int child_xinput_state(void*context,uint32_t user,uint8_t out[16]){'
     if xp_decl_anchor in out:

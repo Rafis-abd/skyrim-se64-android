@@ -201,7 +201,11 @@ public final class Se64ConfigStore {
         KEY_1("1", "Taste 1 (Favorit 1)", "Key 1 (Hotkey 1)", 8),
         KEY_2("2", "Taste 2 (Favorit 2)", "Key 2 (Hotkey 2)", 9),
         KEY_3("3", "Taste 3 (Favorit 3)", "Key 3 (Hotkey 3)", 10),
-        KEY_4("4", "Taste 4 (Favorit 4)", "Key 4 (Hotkey 4)", 11);
+        KEY_4("4", "Taste 4 (Favorit 4)", "Key 4 (Hotkey 4)", 11),
+        F1("f1", "F1", "F1", 131),
+        F2("f2", "F2", "F2", 132),
+        F3("f3", "F3", "F3", 133),
+        F4("f4", "F4", "F4", 134);
 
         public final String id;
         public final String label;

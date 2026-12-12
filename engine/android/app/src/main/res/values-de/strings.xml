@@ -158,4 +158,5 @@
     <string name="update_backup">Spielstände und Mod-Profile vor dem Update außerhalb der App sichern und die Kopien prüfen.</string>
     <string name="update_page">GitHub-Releases</string>
     <string name="update_browser">Kein Browser verfügbar.</string>
+    <string name="se64_extra_group">F%1$d · SkyUI-Gruppe %1$d</string>
 </resources>

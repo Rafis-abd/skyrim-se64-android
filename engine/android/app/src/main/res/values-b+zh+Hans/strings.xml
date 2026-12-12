@@ -158,4 +158,5 @@
     <string name="update_backup">更新前请将存档和模组配置备份到应用以外的位置，并检查备份。</string>
     <string name="update_page">GitHub 发布页面</string>
     <string name="update_browser">没有可用的浏览器。</string>
+    <string name="se64_extra_group">F%1$d · SkyUI 收藏组 %1$d</string>
 </resources>

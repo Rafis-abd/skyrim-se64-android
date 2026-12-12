@@ -15,7 +15,7 @@
 enum{device_capacity=8,device_slots=32};
 typedef struct{uint32_t offset,data,time,sequence;uint64_t app_data;}SeKeyEvent;
 typedef struct{uint32_t refs,cooperation,format_ready,capacity,kind,acquired,head,count,lost,input_lost;uint64_t window,event_handle;SeKeyEvent*events;uint8_t keys[256];int32_t mouse_x,mouse_y,mouse_z;uint8_t mouse_buttons[8];}SeInputDevice;
-struct SeDInput8{pthread_mutex_t gate;SDL_threadID event_thread;uint32_t sequence,event_time;int focus_ready,focused,pump_failed;SeDInput8FocusOperation focus_operation;void*focus_context;SeDInput8ClockOperation clock_operation;void*clock_context;uint64_t base,instance,window;void*native_window;uint32_t refs;unsigned events_owned,controllers_owned,controller_requested;SeDInput8EventOperation event_operation;void*event_context;SeInputDevice devices[device_capacity];SDL_GameController*controllers[4];int32_t controller_instance[4];uint32_t controller_packet[4];uint8_t controller_last[4][12],controller_last_valid[4];uint32_t touch_profile,touch_width,touch_height,touch_fingers;int32_t touch_x,touch_y;unsigned focus_trace;};
+struct SeDInput8{pthread_mutex_t gate;SeDInput8KeyObserver key_observer;SDL_threadID event_thread;uint32_t sequence,event_time;int focus_ready,focused,pump_failed;SeDInput8FocusOperation focus_operation;void*focus_context;SeDInput8ClockOperation clock_operation;void*clock_context;uint64_t base,instance,window;void*native_window;uint32_t refs;unsigned events_owned,controllers_owned,controller_requested;SeDInput8EventOperation event_operation;void*event_context;SeInputDevice devices[device_capacity];SDL_GameController*controllers[4];int32_t controller_instance[4];uint32_t controller_packet[4];uint8_t controller_last[4][12],controller_last_valid[4];uint32_t touch_profile,touch_width,touch_height,touch_fingers;int32_t touch_x,touch_y;unsigned focus_trace;};
 static const uint8_t iid_di8a[16]={0x30,0x80,0x79,0xbf,0x3a,0x48,0xa2,0x4d,0xaa,0x99,0x5d,0x64,0xed,0x36,0x97,0x00};
 static const uint8_t iid_unknown[16]={0,0,0,0,0,0,0,0,0xc0,0,0,0,0,0,0,0x46};
 static const uint8_t guid_keyboard[16]={0x61,0x2b,0x1d,0x6f,0xa0,0xd5,0xcf,0x11,0xbf,0xc7,0x44,0x45,0x53,0x54,0,0};
@@ -134,8 +134,12 @@ static unsigned mouse_button_index(unsigned button){
  /* SDL order is left,middle,right; DIMOUSESTATE2 is left,right,middle. */
  return button==SDL_BUTTON_RIGHT?1:button==SDL_BUTTON_MIDDLE?2:button-1;
 }
+void se_dinput8_set_key_observer(SeDInput8 *p, SeDInput8KeyObserver observer) {
+ if(p) p->key_observer=observer;
+}
 static void key_event(SeDInput8*p,const SDL_KeyboardEvent*e){
  uint32_t dik=dinput_dik_of((int)e->keysym.scancode);if(!dik||dik>=256)return;
+ if(p->key_observer && !e->repeat) p->key_observer(dik,e->type==SDL_KEYDOWN);
  if(kbddiag_line()){unsigned n=0,acq=0;for(unsigned i=0;i<device_capacity;++i)if(p->devices[i].refs&&p->devices[i].kind==1){++n;acq+=!!p->devices[i].acquired;}
   fprintf(stderr,"kbddiag_sdl scancode=%d dik=0x%02x down=%d keyboards=%u acquired=%u focused=%d\n",(int)e->keysym.scancode,(unsigned)dik,e->type==SDL_KEYDOWN,n,acq,p->focused);}
  uint8_t value=e->type==SDL_KEYDOWN?0x80:0;uint32_t sequence=0;for(unsigned i=0;i<device_capacity;++i){SeInputDevice*d=&p->devices[i];if(d->refs&&d->kind==1&&d->keys[dik]!=value){d->keys[dik]=value;if(d->acquired){if(!sequence)sequence=++p->sequence;queue_event(p,d,dik,value,sequence);}}}
