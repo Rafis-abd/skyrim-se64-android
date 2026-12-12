@@ -1962,6 +1962,7 @@ typedef struct Se64SkseRuntime64 {
     uint8_t               pins_verified;
     uint8_t               papyrus_registered;
     uint8_t               translations_state; /* 0 pending, 1 imported, 2 refused (pins/arg) */
+    uint8_t               close_custom_pending;
     uint64_t              ui_scratch_va;      /* UI.Invoke/Set executor scratch (engine heap, 256 KiB) */
     uint32_t              ui_ops_done, ui_ops_skipped;
     uint64_t              last_tr_try_ns;
@@ -7010,8 +7011,17 @@ static inline int se64_skse_dispatch_wave7_64(
             se64_skse_write_var_float64(c, result_var, stag);
             return 1;
         }
-        case SE64_FN_UI_OPEN_CUSTOM_MENU:
+        case SE64_FN_UI_OPEN_CUSTOM_MENU: {
+            /* No CustomMenu IMenu factory/LoadMovie adapter yet. Papyrus
+             * returns void, so report failure via the waiting list protocol. */
+            char path[128] = {0};
+            if (pcount) (void)se64_skse_read_var_string64(c, pvars[0], path, sizeof(path));
+            int cancelled = se64_skse_cancel_list_open64(st, path);
+            fprintf(stderr, "skse_ui OpenCustomMenu unavailable: no movie factory, list_cancel_queued=%d\n", cancelled);
+            return 1;
+        }
         case SE64_FN_UI_CLOSE_CUSTOM_MENU:
+            __atomic_store_n(&rt->close_custom_pending, 1u, __ATOMIC_RELEASE);
             return 1;
         case SE64_FN_NI_GET_NODE_POS_X:
         case SE64_FN_NI_GET_NODE_POS_Y:
@@ -9189,6 +9199,8 @@ static inline void se64_skse_poll_menus_and_subtitles64(Se64SkseRuntime64 *rt, S
         (void)se64_skse_scaleform_wrap_menumap64(&rt->scaleform, c);
     }
 
+    int close_custom = __atomic_exchange_n(&rt->close_custom_pending, 0u, __ATOMIC_ACQ_REL);
+    uint64_t custom_key = 0u;
     uint32_t ctx_flags = SE64_CTX_VALID;
     uint8_t hud_open = 0u;
     uint64_t stack_ptrs[64];
@@ -9238,6 +9250,10 @@ static inline void se64_skse_poll_menus_and_subtitles64(Se64SkseRuntime64 *rt, S
                     }
                 }
             }
+            /* menuMap retains inactive instances. Only use the interned
+             * BSFixedString key for an actual stack member in this poll. */
+            if (close_custom && stack_cnt && on_stack && !se64_skse_strcasecmp64(mname, "CustomMenu"))
+                custom_key = e_va;
             if (on_stack) {
                 if (dbg_len + 2u < sizeof(open_menus_dbg)) {
                     int n = snprintf(open_menus_dbg + dbg_len, sizeof(open_menus_dbg) - dbg_len,
@@ -9319,6 +9335,13 @@ static inline void se64_skse_poll_menus_and_subtitles64(Se64SkseRuntime64 *rt, S
                 break;
             }
         }
+    }
+
+    if (custom_key) {
+        uint64_t queue = 0u;
+        if (!se64_wh_try_load_u64(c, SE64_SKSE_VA_UI_MESSAGE_QUEUE, &queue) || !queue ||
+            se64_skse_tr_call64(c, SE64_SKSE_VA_UIMSGQUEUE_ADDMESSAGE, 4u, queue, custom_key, 3u, 0u, NULL))
+            fprintf(stderr, "skse_ui CloseCustomMenu: hide request failed\n");
     }
 
     /* Live player combat/stealth & world state for context-aware touch controller */

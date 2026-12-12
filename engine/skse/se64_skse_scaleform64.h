@@ -596,26 +596,7 @@ static inline int se64_skse_scaleform_handle_gfx_call64(Se64SkseScaleformCtx64 *
                     fid_arg = (uint32_t)se64_skse_gfx_read_number64(c, args_va + 3u * SE64_SKSE_SIZE_GFXVALUE, 0.0);
                 }
                 if (ev_name[0]) {
-                    Se64SkseEventArg64 a[4];
-                    memset(a, 0, sizeof(a));
-                    a[0].type = 3u; a[0].s_val = ev_name;
-                    a[1].type = 3u; a[1].s_val = str_arg;
-                    a[2].type = 2u; a[2].f_val = (float)num_arg;
-                    a[3].type = 4u; a[3].form_val = fid_arg;
-                    pthread_mutex_lock(&st->mu);
-                    for (uint32_t i = 0u; i < SE64_SKSE_STOR_MAX_LISTENERS; ++i) {
-                        const Se64SkseListener64 *l = &st->listeners[i];
-                        if (!l->used) continue;
-                        if (l->kind != SE64_SKSE_LISTEN_MODEV && l->kind != SE64_SKSE_LISTEN_MODEV_FORM) continue;
-                        if (se64_skse_strcasecmp64(l->filter, ev_name) != 0) continue;
-                        const char *cb = l->callback[0] ? l->callback : ev_name;
-                        if (l->kind == SE64_SKSE_LISTEN_MODEV) {
-                            se64_skse_queue_push_unlocked64(st, l->vm_handle, 0u, 0, l->script_name, cb, a, 4u);
-                        } else {
-                            se64_skse_queue_push_unlocked64(st, 0u, l->form_id, 1, l->script_name, cb, a, 4u);
-                        }
-                    }
-                    pthread_mutex_unlock(&st->mu);
+                    se64_skse_movie_event64(st, ev_name, str_arg, (float)num_arg, fid_arg);
                 }
             }
             break;

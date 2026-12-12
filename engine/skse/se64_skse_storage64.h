@@ -1977,6 +1977,64 @@ static inline void se64_skse_queue_push_unlocked64(
     st->queue_count++;
 }
 
+/* Called with st->mu held. Strings are copied by the pending event queue. */
+static inline void se64_skse_movie_callback64(Se64SkseStorageStore64 *st,
+        const Se64SkseListener64 *l, const char *name, const char *text, float number, uint32_t form) {
+    Se64SkseEventArg64 a[4];
+    memset(a, 0, sizeof(a));
+    a[0].type = 3u; a[0].s_val = (char *)name;
+    a[1].type = 3u; a[1].s_val = (char *)text;
+    a[2].type = 2u; a[2].f_val = number;
+    a[3].type = 4u; a[3].form_val = form;
+    int by_form = l->kind == SE64_SKSE_LISTEN_MODEV_FORM;
+    se64_skse_queue_push_unlocked64(st, by_form ? 0u : l->vm_handle, by_form ? l->form_id : 0u,
+        by_form, l->script_name, l->callback[0] ? l->callback : name, a, 4u);
+}
+
+static inline void se64_skse_movie_event64(Se64SkseStorageStore64 *st, const char *name,
+        const char *text, float number, uint32_t form) {
+    pthread_mutex_lock(&st->mu);
+    for (uint32_t i = 0; i < SE64_SKSE_STOR_MAX_LISTENERS; ++i) {
+        const Se64SkseListener64 *l = &st->listeners[i];
+        if (!l->used || (l->kind != SE64_SKSE_LISTEN_MODEV && l->kind != SE64_SKSE_LISTEN_MODEV_FORM)) continue;
+        if (!se64_skse_strcasecmp64(l->filter, name))
+            se64_skse_movie_callback64(st, l, name, text, number, form);
+    }
+    pthread_mutex_unlock(&st->mu);
+}
+
+/* AIM 1.14 locks before OpenCustomMenu. Only OnSelect(-1) unlocks a cancelled
+ * list. OnUnloadMenu unregisters the listeners. Never broadcast a failure to
+ * other subscribers or invent a text result (OnTextChanged means success). */
+static inline int se64_skse_cancel_list_open64(Se64SkseStorageStore64 *st, const char *path) {
+    if (!st || !st->initialized || se64_skse_strcasecmp64(path, "listmenu")) return 0;
+    static const char *const events[] = {"UIListMenu_SelectItem", "UIListMenu_CloseMenu",
+        "UIListMenu_LoadMenu", "UIListMenu_SelectItemText"};
+    static const char *const callbacks[] = {"OnSelect", "OnUnloadMenu", "OnLoadMenu", "OnSelectText"};
+    const Se64SkseListener64 *match[4] = {0};
+    int queued = 0;
+    pthread_mutex_lock(&st->mu);
+    for (uint32_t i = 0; i < SE64_SKSE_STOR_MAX_LISTENERS; ++i) {
+        const Se64SkseListener64 *l = &st->listeners[i];
+        if (!l->used || !l->vm_handle || l->kind != SE64_SKSE_LISTEN_MODEV) continue;
+        for (unsigned j = 0; j < 4; ++j) {
+            if (se64_skse_strcasecmp64(l->filter, events[j]) ||
+                se64_skse_strcasecmp64(l->callback, callbacks[j])) continue;
+            if (match[j]) goto done;
+            match[j] = l;
+        }
+    }
+    for (unsigned j = 0; j < 4; ++j)
+        if (!match[j] || match[j]->vm_handle != match[0]->vm_handle) goto done;
+    if (st->queue_count + 2u > sizeof(st->queue) / sizeof(st->queue[0])) goto done;
+    se64_skse_movie_callback64(st, match[0], events[0], "-1", -1.0f, 0u);
+    se64_skse_movie_callback64(st, match[1], events[1], "", 0.0f, 0u);
+    queued = 1;
+done:
+    pthread_mutex_unlock(&st->mu);
+    return queued;
+}
+
 static inline int se64_skse_queue_pop64(Se64SkseStorageStore64 *st, Se64SksePendingEvent64 *out) {
     if (!st || !st->initialized || !out) return 0;
     int got = 0;
