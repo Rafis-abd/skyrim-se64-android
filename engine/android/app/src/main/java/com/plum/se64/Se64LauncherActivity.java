@@ -361,6 +361,7 @@ public class Se64LauncherActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (activeTab == 1) refreshSystemRam();
         if (!getResources().getConfiguration().getLocales().toLanguageTags().equals(uiBuiltLocales)) {
             recreate();
             return;
@@ -1076,6 +1077,25 @@ public class Se64LauncherActivity extends Activity {
 
     /* ==================== Tab 1: Options (Tactile Segmented & Toggle Controls) ==================== */
 
+    private TextView systemRam;
+
+    private void refreshSystemRam() {
+        if (systemRam == null) return;
+        systemRam.setVisibility(View.GONE);
+        android.app.ActivityManager manager = getSystemService(android.app.ActivityManager.class);
+        if (manager == null) return;
+        android.app.ActivityManager.MemoryInfo info = new android.app.ActivityManager.MemoryInfo();
+        try {
+            manager.getMemoryInfo(info);
+        } catch (RuntimeException unavailable) {
+            return;
+        }
+        if (info.totalMem <= 0 || info.availMem < 0 || info.availMem > info.totalMem) return;
+        systemRam.setText(getString(info.lowMemory ? R.string.system_ram_low : R.string.system_ram,
+                info.availMem / 1048576L, info.totalMem / 1048576L));
+        systemRam.setVisibility(View.VISIBLE);
+    }
+
     private View buildOptionsPage() {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -1087,6 +1107,9 @@ public class Se64LauncherActivity extends Activity {
         /* Left Column: Graphics & Visuals */
         LinearLayout left = makeCard();
         left.addView(makeSectionTitle(tr("Grafik & Darstellung", "Graphics & Display")));
+        systemRam = makeFieldLabel("");
+        systemRam.setVisibility(View.GONE);
+        left.addView(systemRam);
         left.addView(Se64SkyrimTheme.makeDivider(this, density, false));
 
         left.addView(makeFieldLabel(tr("Grafik-Qualit\u00E4t", "Graphics Quality")));
@@ -2293,6 +2316,7 @@ public class Se64LauncherActivity extends Activity {
         int prev = activeTab;
         boolean changed = (prev != idx);
         activeTab = idx;
+        if (idx == 1) refreshSystemRam();
         if (changed && animate) triggerNavHaptic(navItems[idx]);
         if (railGlide != null) railGlide.moveTo(navItems[idx], animate && changed);
         if (ambientBackdrop != null) ambientBackdrop.setTabMood(idx);
