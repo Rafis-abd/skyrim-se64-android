@@ -12,7 +12,7 @@ public final class LogHeaderTest {
             for (boolean lazy : new boolean[]{true, false}) {
                 String header = Se64LogExporter.apkLine("test", lazy, args[0]);
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
-                Se64LogExporter.writeGitHubLogZip(out, header, dir);
+                Se64LogExporter.writeGitHubLogZip(out, header, dir, dir);
                 try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(out.toByteArray()))) {
                     if (!zip.getNextEntry().getName().equals("diagnostics-and-driver-log.txt"))
                         throw new AssertionError();
