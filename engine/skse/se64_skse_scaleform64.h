@@ -59,6 +59,8 @@ typedef struct Se64SkseInternFs64 {
 
 typedef struct Se64SkseScaleformCtx64 {
     /* Persistent guest bump arena (allocated via MemoryManager::Allocate) */
+    uint64_t remap_movie, remap_path, remap_method, remap_buf;
+    unsigned remap_ticks;
     uint64_t guest_arena_base;
     uint32_t guest_arena_cap;
     uint32_t guest_arena_pos;
@@ -511,6 +513,62 @@ static inline int se64_skse_controlmap_revlookup64(
 
 #include "se64_skse_key_edges64.h"
 
+/* Let the movie own the reference. Never hold a borrowed Params.args pointer
+ * beyond the synchronous call. Use the same GFx slots as UI.Set/UI.Invoke. */
+static inline int se64_remap_set(Se64SkseScaleformCtx64 *sf, SeCpu *c,
+                                uint64_t movie, uint64_t value) {
+    uint64_t vt, fn, ok = 0;
+    if (!se64_wh_try_load_u64(c,movie,&vt) || !vt ||
+        !se64_wh_try_load_u64(c,vt+SE64_SKSE_VT_GFX_SET_VARIABLE,&fn) || !fn) return 0;
+    Se64CoopWin64Call64 call = {0};
+    call.va=fn; call.arg_count=4;
+    call.iargs[0]=movie; call.iargs[1]=sf->remap_path; call.iargs[2]=value;
+    return se64_coop_guest_call64(c,&call,&ok)==SE64_WH_OK && (ok&255u);
+}
+
+static inline int se64_remap_begin(Se64SkseScaleformCtx64 *sf, SeCpu *c,
+                                  uint64_t params, uint64_t arg) {
+    uint64_t movie=0;
+    uint32_t type=0;
+    if (!sf || sf->remap_movie || !arg ||
+        !se64_wh_try_load_u64(c,params+SE64_SKSE_OFF_GFXP_MOVIE,&movie) || !movie ||
+        !se64_wh_try_load_u32(c,arg+SE64_SKSE_OFF_GFXV_TYPE,&type)) return 0;
+    type &= 0x8fu;
+    if (type!=SE64_SKSE_GFXV_VT_DISPLAYOBJECT && type!=SE64_SKSE_GFXV_VT_OBJECT) return 0;
+    if (!sf->remap_path) sf->remap_path=se64_skse_guest_alloc_str64(sf,c,"_global.skse.__se64Remap");
+    if (!sf->remap_method) sf->remap_method=se64_skse_guest_alloc_str64(sf,c,"_global.skse.__se64Remap.EndRemapMode");
+    if (!sf->remap_buf) sf->remap_buf=se64_skse_guest_arena_alloc64(sf,c,3*SE64_SKSE_SIZE_GFXVALUE);
+    if (!sf->remap_path || !sf->remap_method || !sf->remap_buf ||
+        !se64_remap_set(sf,c,movie,arg)) return 0;
+    sf->remap_movie=movie;
+    sf->remap_ticks=0;
+    se64_remap_arm();
+    return 1;
+}
+
+static inline void se64_remap_tick(Se64SkseScaleformCtx64 *sf, SeCpu *c, int live) {
+    uint64_t movie=sf->remap_movie;
+    if (!movie) return;
+    int32_t key=se64_remap_poll(live,++sf->remap_ticks);
+    if (!live) { sf->remap_movie=0; return; }
+    if (!key) return;
+    uint64_t vt, fn, ok=0, arg=sf->remap_buf, result=arg+SE64_SKSE_SIZE_GFXVALUE;
+    if (se64_wh_try_load_u64(c,movie,&vt) && vt &&
+        se64_wh_try_load_u64(c,vt+SE64_SKSE_VT_GFX_INVOKE,&fn) &&
+        fn==SE64_SKSE_VA_MOVIE_INVOKE_ARGS && se64_skse_gfx_write_number64(c,arg,key)) {
+        Se64CoopWin64Call64 call={0};
+        call.va=fn; call.arg_count=5;
+        call.iargs[0]=movie; call.iargs[1]=sf->remap_method; call.iargs[2]=result;
+        call.iargs[3]=arg; call.iargs[4]=1;
+        if (se64_coop_guest_call64(c,&call,&ok)!=SE64_WH_OK || !(ok&255u))
+            fprintf(stderr,"SKSE EndRemapMode invocation failed\n");
+        se64_skse_gfx_release_val64(c,result);
+    }
+    if (!se64_remap_set(sf,c,movie,result+SE64_SKSE_SIZE_GFXVALUE))
+        fprintf(stderr,"SKSE remap reference clear failed\n");
+    sf->remap_movie=0;
+}
+
 static inline int se64_skse_scaleform_handle_gfx_call64(Se64SkseScaleformCtx64 *sf, SeCpu *c) {
     /* Win64: RCX = this (GFxFunctionHandler*), RDX = Params* */
     uint64_t params_va = c->r[2];
@@ -525,6 +583,11 @@ static inline int se64_skse_scaleform_handle_gfx_call64(Se64SkseScaleformCtx64 *
     uint32_t mid = (uint32_t)udata;
 
     switch (mid) {
+        case SE64_SKSE_GFXM_START_REMAP_MODE: {
+            int armed = argc && se64_remap_begin(sf,c,params_va,args_va);
+            if (retval_va) (void)se64_skse_gfx_write_bool64(c,retval_va,armed);
+            break;
+        }
         case SE64_SKSE_GFXM_LOG: {
             char msg[512];
             if (argc >= 1u && args_va &&

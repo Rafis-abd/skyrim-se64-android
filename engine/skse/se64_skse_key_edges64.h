@@ -1,6 +1,7 @@
 #ifndef SE64_SKSE_KEY_EDGES64_H
 #define SE64_SKSE_KEY_EDGES64_H
 #include <stdint.h>
+#include "se64_remap64.h"
 
 /* Process-wide last gamepad/keyboard SKSE keycode edges (no _Thread_local: Gate G2 compliant). */
 static int32_t  se64_skse_last_down_kc64 = 0;
@@ -37,6 +38,7 @@ static inline void se64_skse_note_xinput_bytes64(const uint8_t out[16]) {
     uint32_t released = prev & ~bits;
     if (pressed) {
         int32_t kc = se64_skse_xpad_bit_to_kc64(pressed);
+        se64_remap_note(kc);
         if (kc > 0) __atomic_store_n(&se64_skse_last_down_kc64, kc, __ATOMIC_RELEASE);
     }
     if (released) {
@@ -47,6 +49,7 @@ static inline void se64_skse_note_xinput_bytes64(const uint8_t out[16]) {
 
 /* The input owner has already converted the SDL scancode to DirectInput. */
 static inline void se64_skse_note_keyboard64(uint32_t dik, int down) {
+    if (down && dik < 256u) se64_remap_note(dik);
     if (dik && dik < 256u)
         __atomic_store_n(down ? &se64_skse_last_down_kc64 : &se64_skse_last_up_kc64,
                          (int32_t)dik, __ATOMIC_RELEASE);

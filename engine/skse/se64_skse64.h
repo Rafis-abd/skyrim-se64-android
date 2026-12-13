@@ -7599,7 +7599,6 @@ static inline int se64_skse_tr_call64(SeCpu *c, uint64_t va, unsigned n, uint64_
 
 typedef struct Se64SkseUiArg64 { uint8_t type; uint8_t b; double num; char *s; } Se64SkseUiArg64; /* type: GFXV_VT_* */
 typedef struct Se64SkseUiOp64 { uint8_t kind; char menu[64]; char *target; uint32_t argc; Se64SkseUiArg64 *args; } Se64SkseUiOp64;
-#define SE64_SKSE_VA_MOVIE_INVOKE_ARGS UINT64_C(0x14100b7d0) /* GFxMovieView vtbl +0xB8 target (checked live) */
 #define SE64_SKSE_UIQ_CAP      512u
 #define SE64_SKSE_UI_SCRATCH   (256u * 1024u)
 #define SE64_SKSE_UI_MAX_ARGS  1024u
@@ -9348,6 +9347,15 @@ static inline void se64_skse_poll_menus_and_subtitles64(Se64SkseRuntime64 *rt, S
         }
     }
 
+    if (rt->scaleform.remap_movie) {
+        int live=0;
+        for (uint32_t i=0; i<stack_cnt; ++i) {
+            uint64_t movie=0;
+            if (se64_wh_try_load_u64(c,stack_ptrs[i]+SE64_SKSE_OFF_IMENU_MOVIE,&movie)
+                    && movie==rt->scaleform.remap_movie) live=1;
+        }
+        se64_remap_tick(&rt->scaleform,c,live);
+    }
     if (custom_key) {
         uint64_t queue = 0u;
         if (!se64_wh_try_load_u64(c, SE64_SKSE_VA_UI_MESSAGE_QUEUE, &queue) || !queue ||

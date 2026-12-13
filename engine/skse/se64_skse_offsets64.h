@@ -240,6 +240,7 @@ extern "C" {
 #define SE64_SKSE_VT_GFX_CREATE_FUNCTION     0x78u
 #define SE64_SKSE_VT_GFX_SET_VARIABLE        0x80u
 #define SE64_SKSE_VT_GFX_GET_VARIABLE        0x88u
+#define SE64_SKSE_VA_MOVIE_INVOKE_ARGS UINT64_C(0x14100b7d0) /* GFxMovieView vtbl +0xB8 target (checked live) */
 #define SE64_SKSE_VT_GFX_INVOKE              0xb8u
 
 /* GFxValue (24 bytes) */
