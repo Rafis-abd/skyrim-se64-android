@@ -494,7 +494,14 @@ public class Se64Activity extends SDLActivity {
         // a 1-px focus target beneath the overlay; the overlay's KB button toggles it.
         textInput = new Se64TextInputView(this);
         textInput.setLayoutParams(new RelativeLayout.LayoutParams(1, 1));
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            textInput.setOnApplyWindowInsetsListener((view, insets) -> {
+                updateImeOffset(insets);
+                return insets;
+            });
+        }
         textInput.setStateListener(shown -> {
+            updateImeOffset(textInput.getRootWindowInsets());
             Se64FocusResume.onTextInputVisibility(shown, focusTarget(null));
             if (touchControls != null) touchControls.postInvalidate();
         });
@@ -1257,6 +1264,17 @@ public class Se64Activity extends SDLActivity {
     }
 
     /* --- game image / driver input import (SAF single files) ------------- */
+
+    private void updateImeOffset(android.view.WindowInsets insets) {
+        if (android.os.Build.VERSION.SDK_INT < 30 || frameView == null) return;
+        int ime = insets == null ? 0 : insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+        int nav = insets == null ? 0 : insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+        int offset = Se64ImeOffset.pixels(textInput != null && textInput.isShown64(),
+                frameView.getHeight(), ime, nav);
+        // Move both the AHB parent and fallback view without resizing the swapchain.
+        if (mSurface != null) mSurface.setTranslationY(-offset);
+        frameView.setTranslationY(-offset);
+    }
 
     private void wireRuntime() {
         if (startupFailed) return;
