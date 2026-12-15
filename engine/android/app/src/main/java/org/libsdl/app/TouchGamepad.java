@@ -54,9 +54,10 @@ public final class TouchGamepad {
         } else if (!registered && connect) {
             // SDL Android capability bits: A/B/X/Y, Back/Start, L3/R3, LB/RB,
             // D-pad; six axes in SDL order. No GUIDE, no fictitious Xbox USB id.
-            registered = SDLControllerManager.nativeAddJoystick(DEVICE_ID,
-                "Skyrim Touch Gamepad", "plum-skyrim-touch-v1", 0, 0, false,
-                0x7fdf, 6, 0x003f, 0, 0) >= 0;
+            SDLControllerManager.nativeAddJoystick(DEVICE_ID,
+                "Skyrim Touch Gamepad", "plum-skyrim-touch-v1", 0, 0,
+                0x7fdf, 6, 0x003f, 0, false, false, false, false);
+            registered = true;
         }
     }
 
@@ -64,8 +65,8 @@ public final class TouchGamepad {
         int index = buttonIndex(keycode);
         if (index >= 0) down[index] = pressed;
         if (registered && enabled) {
-            if (pressed) SDLControllerManager.onNativePadDown(DEVICE_ID, keycode);
-            else SDLControllerManager.onNativePadUp(DEVICE_ID, keycode);
+            if (pressed) SDLControllerManager.onNativePadDown(DEVICE_ID, keycode, 0);
+            else SDLControllerManager.onNativePadUp(DEVICE_ID, keycode, 0);
         }
         publish();
     }
@@ -100,7 +101,7 @@ public final class TouchGamepad {
         for (int i = 0; i < down.length; ++i) down[i] = false;
         for (int axis = 0; axis < axes.length; ++axis) axes[axis] = axis >= LEFT_TRIGGER ? -1f : 0f;
         if (registered) {
-            for (int key : BUTTONS) SDLControllerManager.onNativePadUp(DEVICE_ID, key);
+            for (int key : BUTTONS) SDLControllerManager.onNativePadUp(DEVICE_ID, key, 0);
             for (int axis = 0; axis < 6; axis++)
             // SDL Android normalizes physical trigger ranges to [-1,1], too.
                 SDLControllerManager.onNativeJoy(DEVICE_ID, axis, axes[axis]);

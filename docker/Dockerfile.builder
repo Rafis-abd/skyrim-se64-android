@@ -1,7 +1,7 @@
 # Clean-room SE64 Android ARM64 builder image.
 # Contains ONLY open-source build toolchains and fetched upstream libraries
 # (Android NDK r27c, Android SDK 34, OpenJDK 17, Rust, Python/Capstone/Unicorn/pefile,
-# FFmpeg 6.1.2 tarball, and DXVK-Native + SDL2 Android sources with se64 patch).
+# FFmpeg 6.1.2 tarball, SDL3 3.4.22 tarball, and DXVK-Native Android sources with se64 patch).
 # Zero copyrighted game files are inside this image.
 FROM debian:bookworm-slim
 
@@ -86,7 +86,16 @@ RUN mkdir -p /opt/upstream/ffmpeg \
     && echo "${FFMPEG_SHA256}  ffmpeg-6.1.2.tar.xz" > /opt/upstream/ffmpeg/ffmpeg-6.1.2.tar.xz.sha256 \
     && (cd /opt/upstream/ffmpeg && sha256sum -c ffmpeg-6.1.2.tar.xz.sha256)
 
-# Pre-fetch upstream DXVK-Native + SDL2 Android base (ttom795/Skyrim_Android @ 0819237) and apply SE64 patch
+# Pre-fetch verified SDL3 3.4.22 source tarball (vendored under third_party/); it
+# replaces the donor's bundled SDL2 so the engine builds against the SDL3 API.
+ARG SDL3_SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+COPY third_party/SDL3-3.4.22.tar.gz /opt/upstream/SDL3-3.4.22.tar.gz
+RUN cd /opt/upstream \
+    && echo "${SDL3_SHA256}  SDL3-3.4.22.tar.gz" > SDL3-3.4.22.tar.gz.sha256 \
+    && sha256sum -c SDL3-3.4.22.tar.gz.sha256
+
+# Pre-fetch upstream DXVK-Native Android base (ttom795/Skyrim_Android @ 0819237),
+# apply the SE64 patch, then swap the donor's SDL2 tree for the vendored SDL3.
 # Strip CR (\r) defensively so Windows Git CRLF checkouts never break git apply.
 COPY patches/dxvk-android-se64.patch /opt/upstream/dxvk-android-se64.patch
 RUN sed -i 's/\r$//' /opt/upstream/dxvk-android-se64.patch \
@@ -95,7 +104,10 @@ RUN sed -i 's/\r$//' /opt/upstream/dxvk-android-se64.patch \
     && git fetch --depth 1 origin 0819237bac51dc6f68c1a299c30359376ba0331d \
     && git checkout 0819237bac51dc6f68c1a299c30359376ba0331d \
     && git apply /opt/upstream/dxvk-android-se64.patch \
-    && rm -rf .git
+    && rm -rf .git \
+    && rm -rf android/app/jni/SDL2 android/app/jni/sdlinc \
+    && tar xzf /opt/upstream/SDL3-3.4.22.tar.gz -C /opt/upstream \
+    && mv /opt/upstream/SDL3-3.4.22 /opt/upstream/dxvk-android/android/app/jni/SDL3
 
 WORKDIR /repo
 ENTRYPOINT ["/bin/bash"]

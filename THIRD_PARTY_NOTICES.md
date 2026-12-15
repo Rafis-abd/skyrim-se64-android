@@ -16,8 +16,8 @@ To build and run the Android application, you must supply your own legally owned
 - **License:** BSD-3-Clause (`engine/third_party/softfloat/COPYING.txt`)
 - **Copyright:** © 2011–2018 The Regents of the University of California (John R. Hauser)
 
-### 2. SDL2 (Simple DirectMedia Layer 2.30.x)
-- **Usage:** Android Activity/Window/Audio/Input layer (`engine/android/app/src/main/java/org/libsdl/app/`, linked as `libSDL2.so` during Docker build)
+### 2. SDL3 (Simple DirectMedia Layer 3.4.22)
+- **Usage:** Android Activity/Window/Audio/Input layer (`engine/android/app/src/main/java/org/libsdl/app/`, linked as `libSDL3.so` during Docker build)
 - **License:** zlib License (<https://www.libsdl.org/license.php>)
 
 ### 3. DXVK-Native & Android WSI Base

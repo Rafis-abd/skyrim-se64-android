@@ -1,8 +1,8 @@
 # SE64 Android M3 shell: libmain.so (SDL_main stub + present paths).
 #
 # Inputs (all optional at this layer, passed by build-native.sh / gradle):
-#   SE64_SDL2_SOURCE      - SDL2 source tree -> built from source (preferred for the APK)
-#   SE64_SDL2_INCLUDE_DIR / SE64_SDL2_LIBRARY - prebuilt SDL2 (verified recovery-image path)
+#   SE64_SDL3_SOURCE      - SDL3 source tree -> built from source (preferred for the APK)
+#   SE64_SDL3_INCLUDE_DIR / SE64_SDL3_LIBRARY - prebuilt SDL3 (verified recovery-image path)
 #   SE64_DXVK_DIR         - private donor DXVK offscreen build (lib + include/);
 #                           enables -DSE64_ANDROID_DXVK headless present path
 cmake_minimum_required(VERSION 3.22.1)
@@ -17,29 +17,29 @@ add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-ffp-contract=off>)
 find_library(log-lib log)
 find_library(android-lib android)
 
-if(SE64_SDL2_SOURCE)
+if(SE64_SDL3_SOURCE)
     set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
-    add_subdirectory(${SE64_SDL2_SOURCE} sdl2-binary EXCLUDE_FROM_ALL)
-    set(SDL2_TARGET SDL2::SDL2)
-    message(STATUS "se64: building SDL2 from source: ${SE64_SDL2_SOURCE}")
+    add_subdirectory(${SE64_SDL3_SOURCE} sdl3-binary EXCLUDE_FROM_ALL)
+    set(SDL3_TARGET SDL3::SDL3)
+    message(STATUS "se64: building SDL3 from source: ${SE64_SDL3_SOURCE}")
 else()
-    if(NOT SE64_SDL2_INCLUDE_DIR OR NOT SE64_SDL2_LIBRARY)
-        message(FATAL_ERROR "se64: provide SE64_SDL2_SOURCE or SE64_SDL2_INCLUDE_DIR+SE64_SDL2_LIBRARY")
+    if(NOT SE64_SDL3_INCLUDE_DIR OR NOT SE64_SDL3_LIBRARY)
+        message(FATAL_ERROR "se64: provide SE64_SDL3_SOURCE or SE64_SDL3_INCLUDE_DIR+SE64_SDL3_LIBRARY")
     endif()
-    add_library(se64_sdl2_prebuilt SHARED IMPORTED)
-    set_target_properties(se64_sdl2_prebuilt PROPERTIES IMPORTED_LOCATION "${SE64_SDL2_LIBRARY}")
-    add_library(se64_sdl2_if INTERFACE)
-    target_include_directories(se64_sdl2_if INTERFACE "${SE64_SDL2_INCLUDE_DIR}")
-    target_link_libraries(se64_sdl2_if INTERFACE se64_sdl2_prebuilt)
-    set(SDL2_TARGET se64_sdl2_if)
-    message(STATUS "se64: prebuilt SDL2: ${SE64_SDL2_LIBRARY}")
+    add_library(se64_sdl3_prebuilt SHARED IMPORTED)
+    set_target_properties(se64_sdl3_prebuilt PROPERTIES IMPORTED_LOCATION "${SE64_SDL3_LIBRARY}")
+    add_library(se64_sdl3_if INTERFACE)
+    target_include_directories(se64_sdl3_if INTERFACE "${SE64_SDL3_INCLUDE_DIR}")
+    target_link_libraries(se64_sdl3_if INTERFACE se64_sdl3_prebuilt)
+    set(SDL3_TARGET se64_sdl3_if)
+    message(STATUS "se64: prebuilt SDL3: ${SE64_SDL3_LIBRARY}")
 endif()
 
 add_library(main SHARED se64_main.c se64_diagnostics.c se64_present_sw.c se64_present_row.c)
 target_include_directories(main PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../../..")
 target_link_options(main PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,--allow-multiple-definition")
 find_library(z-lib z)
-target_link_libraries(main ${SDL2_TARGET} ${log-lib} ${android-lib} ${z-lib})
+target_link_libraries(main ${SDL3_TARGET} ${log-lib} ${android-lib} ${z-lib})
 
 # Optional Gradle/CMake driver path; the reproducible APK task uses
 # build-driver-libmain.sh to compile the same SE64_ANDROID_DRIVER entry point.

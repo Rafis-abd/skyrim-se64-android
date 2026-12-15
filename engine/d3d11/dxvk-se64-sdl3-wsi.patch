@@ -1,0 +1,1173 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 364cf17..e29cec1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -93,7 +93,7 @@ add_library(dxvk_d3d9 SHARED
+     src/dxvk/hud/dxvk_hud_font.cpp
+     src/dxvk/hud/dxvk_hud_item.cpp
+     src/dxvk/hud/dxvk_hud_renderer.cpp
+-    src/dxvk/platform/dxvk_sdl2_exts.cpp
++    src/dxvk/platform/dxvk_sdl3_exts.cpp
+     src/spirv/spirv_code_buffer.cpp
+     src/spirv/spirv_compression.cpp
+     src/spirv/spirv_module.cpp
+@@ -116,17 +116,17 @@ add_library(dxvk_d3d9 SHARED
+     src/vulkan/vulkan_loader.cpp
+     src/vulkan/vulkan_names.cpp
+     src/vulkan/vulkan_presenter.cpp
+-    src/wsi/sdl2/wsi_mode_sdl2.cpp
+-    src/wsi/sdl2/wsi_monitor_sdl2.cpp
+-    src/wsi/sdl2/wsi_presenter_sdl2.cpp
+-    src/wsi/sdl2/wsi_window_sdl2.cpp
+-    src/wsi/sdl2/wsi_native_surface.cpp)
++    src/wsi/sdl3/wsi_mode_sdl3.cpp
++    src/wsi/sdl3/wsi_monitor_sdl3.cpp
++    src/wsi/sdl3/wsi_presenter_sdl3.cpp
++    src/wsi/sdl3/wsi_window_sdl3.cpp
++    src/wsi/sdl3/wsi_native_surface.cpp)
+ target_include_directories(dxvk_d3d9 PRIVATE
+     generated include include/native include/native/windows include/native/directx
+-    src/util src/dxvk src/d3d9 src/dxso src/wsi src/spirv src/vulkan ../sdlinc)
++    src/util src/dxvk src/d3d9 src/dxso src/wsi src/spirv src/vulkan ../SDL3/include)
+ target_include_directories(dxvk_d3d9 PUBLIC include/native/directx include/native/windows include/native)
+ target_compile_definitions(dxvk_d3d9 PRIVATE NOMINMAX _WIN32_WINNT=0xa00 DXVK_NATIVE
+-    DXVK_WSI_SDL2 DXVK_PLATFORM_LINUX _FILE_OFFSET_BITS=64)
++    DXVK_WSI_SDL3 DXVK_PLATFORM_LINUX _FILE_OFFSET_BITS=64)
+ target_compile_options(dxvk_d3d9 PRIVATE -O2 "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cstdint>" "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cstring>"
+     -Wno-deprecated-declarations -Wno-everything -fvisibility=default)
+-target_link_libraries(dxvk_d3d9 PRIVATE SDL2 vulkan $<$<BOOL:${ANDROID}>:log>)
++target_link_libraries(dxvk_d3d9 PRIVATE SDL3::SDL3 vulkan $<$<BOOL:${ANDROID}>:log>)
+diff --git a/include/native/wsi/native_sdl2.h b/include/native/wsi/native_sdl2.h
+deleted file mode 100644
+index 9281c40..0000000
+--- a/include/native/wsi/native_sdl2.h
++++ /dev/null
+@@ -1,26 +0,0 @@
+-#include <cstdint>
+-#include <windows.h>
+-
+-#include <SDL2/SDL.h>
+-
+-namespace dxvk::wsi {
+-
+-  inline SDL_Window* fromHwnd(HWND hWindow) {
+-    return reinterpret_cast<SDL_Window*>(hWindow);
+-  }
+-
+-  inline HWND toHwnd(SDL_Window* pWindow) {
+-    return reinterpret_cast<HWND>(pWindow);
+-  }
+-
+-  // Offset so null HMONITORs go to -1
+-  inline int32_t fromHmonitor(HMONITOR hMonitor) {
+-    return static_cast<int32_t>(reinterpret_cast<intptr_t>(hMonitor)) - 1;
+-  }
+-
+-  // Offset so -1 display id goes to 0 == NULL
+-  inline HMONITOR toHmonitor(int32_t displayId) {
+-    return reinterpret_cast<HMONITOR>(static_cast<intptr_t>(displayId + 1));
+-  }
+-
+-}
+\ No newline at end of file
+diff --git a/include/native/wsi/native_sdl3.h b/include/native/wsi/native_sdl3.h
+new file mode 100644
+index 0000000..30dcaf5
+--- /dev/null
++++ b/include/native/wsi/native_sdl3.h
+@@ -0,0 +1,26 @@
++#include <cstdint>
++#include <windows.h>
++
++#include <SDL3/SDL.h>
++
++namespace dxvk::wsi {
++
++  inline SDL_Window* fromHwnd(HWND hWindow) {
++    return reinterpret_cast<SDL_Window*>(hWindow);
++  }
++
++  inline HWND toHwnd(SDL_Window* pWindow) {
++    return reinterpret_cast<HWND>(pWindow);
++  }
++
++  // Offset so null HMONITORs go to -1
++  inline int32_t fromHmonitor(HMONITOR hMonitor) {
++    return static_cast<int32_t>(reinterpret_cast<intptr_t>(hMonitor)) - 1;
++  }
++
++  // Offset so -1 display id goes to 0 == NULL
++  inline HMONITOR toHmonitor(int32_t displayId) {
++    return reinterpret_cast<HMONITOR>(static_cast<intptr_t>(displayId + 1));
++  }
++
++}
+\ No newline at end of file
+diff --git a/include/native/wsi/native_wsi.h b/include/native/wsi/native_wsi.h
+index 00a2990..4384559 100644
+--- a/include/native/wsi/native_wsi.h
++++ b/include/native/wsi/native_wsi.h
+@@ -2,8 +2,8 @@
+ 
+ #ifdef DXVK_WSI_WIN32
+ #error You shouldnt be using this code path.
+-#elif DXVK_WSI_SDL2
+-#include "wsi/native_sdl2.h"
++#elif DXVK_WSI_SDL3
++#include "wsi/native_sdl3.h"
+ #else
+ #error Unknown wsi!
+ #endif
+\ No newline at end of file
+diff --git a/src/dxvk/platform/dxvk_sdl2_exts.cpp b/src/dxvk/platform/dxvk_sdl2_exts.cpp
+deleted file mode 100644
+index d575c53..0000000
+--- a/src/dxvk/platform/dxvk_sdl2_exts.cpp
++++ /dev/null
+@@ -1,50 +0,0 @@
+-#include "../dxvk_platform_exts.h"
+-
+-#include <SDL2/SDL.h>
+-#include <SDL2/SDL_vulkan.h>
+-
+-namespace dxvk {
+-
+-  DxvkPlatformExts DxvkPlatformExts::s_instance;
+-
+-  std::string_view DxvkPlatformExts::getName() {
+-    return "SDL2 WSI";
+-  }
+-
+-
+-  DxvkNameSet DxvkPlatformExts::getInstanceExtensions() {
+-    // No dummy window: Android allows only one SDL window, and SDL >= 2.0.8
+-    // accepts a null window here.
+-    uint32_t extensionCount = 0;
+-    if (!SDL_Vulkan_GetInstanceExtensions(nullptr, &extensionCount, nullptr))
+-      throw DxvkError(str::format("SDL2 WSI: Failed to get instance extension count. ", SDL_GetError()));
+-
+-    auto extensionNames = std::vector<const char *>(extensionCount);
+-    if (!SDL_Vulkan_GetInstanceExtensions(nullptr, &extensionCount, extensionNames.data()))
+-      throw DxvkError(str::format("SDL2 WSI: Failed to get instance extensions. ", SDL_GetError()));
+-
+-    DxvkNameSet names;
+-    for (const char* name : extensionNames)
+-      names.add(name);
+-
+-    return names;
+-  }
+-
+-
+-  DxvkNameSet DxvkPlatformExts::getDeviceExtensions(
+-          uint32_t      adapterId) {
+-    return DxvkNameSet();
+-  }
+-  
+-
+-  void DxvkPlatformExts::initInstanceExtensions() {
+-
+-  }
+-
+-
+-  void DxvkPlatformExts::initDeviceExtensions(
+-    const DxvkInstance* instance) {
+-
+-  }
+-
+-}
+\ No newline at end of file
+diff --git a/src/dxvk/platform/dxvk_sdl3_exts.cpp b/src/dxvk/platform/dxvk_sdl3_exts.cpp
+new file mode 100644
+index 0000000..c97b37a
+--- /dev/null
++++ b/src/dxvk/platform/dxvk_sdl3_exts.cpp
+@@ -0,0 +1,46 @@
++#include "../dxvk_platform_exts.h"
++
++#include <SDL3/SDL.h>
++#include <SDL3/SDL_vulkan.h>
++
++namespace dxvk {
++
++  DxvkPlatformExts DxvkPlatformExts::s_instance;
++
++  std::string_view DxvkPlatformExts::getName() {
++    return "SDL3 WSI";
++  }
++
++
++  DxvkNameSet DxvkPlatformExts::getInstanceExtensions() {
++    // SDL3 returns the instance extension list directly.
++    uint32_t extensionCount = 0;
++    const char* const* extensionNames = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
++    if (!extensionNames)
++      throw DxvkError(str::format("SDL3 WSI: Failed to get instance extensions. ", SDL_GetError()));
++
++    DxvkNameSet names;
++    for (uint32_t i = 0; i < extensionCount; ++i)
++      names.add(extensionNames[i]);
++
++    return names;
++  }
++
++
++  DxvkNameSet DxvkPlatformExts::getDeviceExtensions(
++          uint32_t      adapterId) {
++    return DxvkNameSet();
++  }
++  
++
++  void DxvkPlatformExts::initInstanceExtensions() {
++
++  }
++
++
++  void DxvkPlatformExts::initDeviceExtensions(
++    const DxvkInstance* instance) {
++
++  }
++
++}
+\ No newline at end of file
+diff --git a/src/wsi/sdl2/wsi_helpers_sdl2.h b/src/wsi/sdl2/wsi_helpers_sdl2.h
+deleted file mode 100644
+index 781a688..0000000
+--- a/src/wsi/sdl2/wsi_helpers_sdl2.h
++++ /dev/null
+@@ -1,16 +0,0 @@
+-#pragma once
+-
+-#include <SDL2/SDL.h>
+-#include <SDL2/SDL_vulkan.h>
+-
+-#include "../wsi_monitor.h"
+-
+-namespace dxvk {
+-
+-  inline bool isDisplayValid(int32_t displayId) {
+-    const int32_t displayCount = SDL_GetNumVideoDisplays();
+-
+-    return displayId < displayCount && displayId >= 0;
+-  }
+-  
+-}
+\ No newline at end of file
+diff --git a/src/wsi/sdl2/wsi_mode_sdl2.cpp b/src/wsi/sdl2/wsi_mode_sdl2.cpp
+deleted file mode 100644
+index c75a293..0000000
+--- a/src/wsi/sdl2/wsi_mode_sdl2.cpp
++++ /dev/null
+@@ -1,93 +0,0 @@
+-#include "../wsi_mode.h"
+-
+-#include "wsi_helpers_sdl2.h"
+-
+-#include <wsi/native_wsi.h>
+-
+-#include "../../util/util_string.h"
+-#include "../../util/log/log.h"
+-
+-namespace dxvk::wsi {
+-
+-  static inline uint32_t roundToNextPow2(uint32_t num) {
+-    if (num-- == 0)
+-      return 0;
+-
+-    num |= num >> 1; num |= num >> 2;
+-    num |= num >> 4; num |= num >> 8;
+-    num |= num >> 16;
+-
+-    return ++num;
+-  }
+-
+-
+-  static inline void convertMode(const SDL_DisplayMode& mode, WsiMode* pMode) {
+-    pMode->width          = uint32_t(mode.w);
+-    pMode->height         = uint32_t(mode.h);
+-    pMode->refreshRate    = WsiRational{ uint32_t(mode.refresh_rate) * 1000, 1000 }; 
+-    // BPP should always be a power of two
+-    // to match Windows behaviour of including padding.
+-    pMode->bitsPerPixel   = roundToNextPow2(SDL_BITSPERPIXEL(mode.format));
+-    pMode->interlaced     = false;
+-  }
+-
+-
+-  bool getDisplayMode(
+-          HMONITOR         hMonitor,
+-          uint32_t         ModeNumber,
+-          WsiMode*         pMode) {
+-    const int32_t displayId    = fromHmonitor(hMonitor);
+-
+-    if (!isDisplayValid(displayId))
+-      return false;
+-
+-    SDL_DisplayMode mode = { };
+-    if (SDL_GetDisplayMode(displayId, ModeNumber, &mode) != 0)
+-      return false;
+-
+-    convertMode(mode, pMode);
+-
+-    return true;
+-  }
+-
+-
+-  bool getCurrentDisplayMode(
+-          HMONITOR         hMonitor,
+-          WsiMode*         pMode) {
+-    const int32_t displayId    = fromHmonitor(hMonitor);
+-
+-    if (!isDisplayValid(displayId))
+-      return false;
+-
+-    SDL_DisplayMode mode = { };
+-    if (SDL_GetCurrentDisplayMode(displayId, &mode) != 0) {
+-      Logger::err(str::format("SDL_GetCurrentDisplayMode: ", SDL_GetError()));
+-      return false;
+-    }
+-
+-    convertMode(mode, pMode);
+-
+-    return true;
+-  }
+-
+-
+-  bool getDesktopDisplayMode(
+-          HMONITOR         hMonitor,
+-          WsiMode*         pMode) {
+-    const int32_t displayId    = fromHmonitor(hMonitor);
+-
+-    if (!isDisplayValid(displayId))
+-      return false;
+-
+-    SDL_DisplayMode mode = { };
+-    if (SDL_GetDesktopDisplayMode(displayId, &mode) != 0) {
+-      Logger::err(str::format("SDL_GetCurrentDisplayMode: ", SDL_GetError()));
+-      return false;
+-    }
+-
+-    convertMode(mode, pMode);
+-
+-    return true;
+-  }
+-  
+-}
+diff --git a/src/wsi/sdl2/wsi_monitor_sdl2.cpp b/src/wsi/sdl2/wsi_monitor_sdl2.cpp
+deleted file mode 100644
+index 4125457..0000000
+--- a/src/wsi/sdl2/wsi_monitor_sdl2.cpp
++++ /dev/null
+@@ -1,63 +0,0 @@
+-#include "../wsi_monitor.h"
+-
+-#include "wsi_helpers_sdl2.h"
+-
+-#include <windows.h>
+-#include <wsi/native_wsi.h>
+-
+-#include <string>
+-#include <sstream>
+-
+-namespace dxvk::wsi {
+-
+-  HMONITOR getDefaultMonitor() {
+-    return enumMonitors(0);
+-  }
+-
+-
+-  HMONITOR enumMonitors(uint32_t index) {
+-    return isDisplayValid(int32_t(index))
+-      ? toHmonitor(index)
+-      : nullptr;
+-  }
+-
+-  bool getDisplayName(
+-          HMONITOR         hMonitor,
+-          WCHAR            (&Name)[32]) {
+-    const int32_t displayId    = fromHmonitor(hMonitor);
+-
+-    if (!isDisplayValid(displayId))
+-      return false;
+-
+-    std::wstringstream nameStream;
+-    nameStream << LR"(\\.\DISPLAY)" << (displayId + 1);
+-
+-    std::wstring name = nameStream.str();
+-
+-    std::memset(Name, 0, sizeof(Name));
+-    name.copy(Name, name.length(), 0);
+-
+-    return true;
+-  }
+-
+-
+-  bool getDesktopCoordinates(
+-          HMONITOR         hMonitor,
+-          RECT*            pRect) {
+-    const int32_t displayId    = fromHmonitor(hMonitor);
+-
+-    if (!isDisplayValid(displayId))
+-      return false;
+-
+-    SDL_Rect rect = { };
+-    SDL_GetDisplayBounds(displayId, &rect);
+-
+-    pRect->left   = rect.x;
+-    pRect->top    = rect.y;
+-    pRect->right  = rect.x + rect.w;
+-    pRect->bottom = rect.y + rect.h;
+-
+-    return true;
+-  }
+-
+-}
+\ No newline at end of file
+diff --git a/src/wsi/sdl2/wsi_native_surface.cpp b/src/wsi/sdl2/wsi_native_surface.cpp
+deleted file mode 100644
+index f6b9493..0000000
+--- a/src/wsi/sdl2/wsi_native_surface.cpp
++++ /dev/null
+@@ -1,27 +0,0 @@
+-#include "wsi_native_surface.h"
+-
+-#include <mutex>
+-
+-namespace {
+-  std::mutex g_lock;
+-  void*      g_hwnd;
+-  dxvk::wsi::NativeSurface g_surface;
+-}
+-
+-namespace dxvk::wsi {
+-  bool nativeSurface(HWND hWindow, NativeSurface* pOut) {
+-    std::lock_guard<std::mutex> lock(g_lock);
+-    if (!g_hwnd || (void*)hWindow != g_hwnd)
+-      return false;
+-    if (pOut)
+-      *pOut = g_surface;
+-    return true;
+-  }
+-}
+-
+-extern "C" __attribute__((visibility("default")))
+-void dxvk_native_surface(void* hwnd, void* window, uint32_t width, uint32_t height) {
+-  std::lock_guard<std::mutex> lock(g_lock);
+-  g_hwnd = window ? hwnd : nullptr;
+-  g_surface = { window, width, height };
+-}
+diff --git a/src/wsi/sdl2/wsi_native_surface.h b/src/wsi/sdl2/wsi_native_surface.h
+deleted file mode 100644
+index 0fb372f..0000000
+--- a/src/wsi/sdl2/wsi_native_surface.h
++++ /dev/null
+@@ -1,15 +0,0 @@
+-#pragma once
+-
+-// Port: a second Android display (the HUD screen) is not an SDL window. The
+-// game registers its ANativeWindow under a made-up HWND with
+-// dxvk_native_surface(); the SDL2 WSI functions treat that HWND as a plain
+-// Vulkan surface of the given size.
+-#include <windows.h>
+-#include <cstdint>
+-
+-namespace dxvk::wsi {
+-  struct NativeSurface { void* window; uint32_t width, height; };
+-  bool nativeSurface(HWND hWindow, NativeSurface* pOut);
+-}
+-
+-extern "C" void dxvk_native_surface(void* hwnd, void* window, uint32_t width, uint32_t height);
+diff --git a/src/wsi/sdl2/wsi_presenter_sdl2.cpp b/src/wsi/sdl2/wsi_presenter_sdl2.cpp
+deleted file mode 100644
+index cbd6584..0000000
+--- a/src/wsi/sdl2/wsi_presenter_sdl2.cpp
++++ /dev/null
+@@ -1,49 +0,0 @@
+-#include "../wsi_presenter.h"
+-
+-#include <SDL2/SDL.h>
+-#include <SDL2/SDL_vulkan.h>
+-
+-#include <wsi/native_wsi.h>
+-
+-#include "wsi_native_surface.h"
+-
+-#ifdef __ANDROID__
+-// VK_KHR_android_surface by hand: the NDK's vulkan_android.h is newer than
+-// dxvk's Vulkan headers.
+-namespace {
+-  struct AndroidSurfaceCreateInfo {
+-    VkStructureType sType;
+-    const void*     pNext;
+-    VkFlags         flags;
+-    void*           window;
+-  };
+-  typedef VkResult (VKAPI_PTR *PFN_CreateAndroidSurface)(
+-    VkInstance, const AndroidSurfaceCreateInfo*, const VkAllocationCallbacks*, VkSurfaceKHR*);
+-}
+-#endif
+-
+-namespace dxvk::wsi {
+-
+-  VkResult createSurface(
+-          HWND                hWindow,
+-    const Rc<vk::InstanceFn>& vki,
+-          VkSurfaceKHR*       pSurface) {
+-#ifdef __ANDROID__
+-    NativeSurface ns;
+-    if (nativeSurface(hWindow, &ns)) {
+-      auto create = reinterpret_cast<PFN_CreateAndroidSurface>(
+-        vki->sym("vkCreateAndroidSurfaceKHR"));
+-      if (!create)
+-        return VK_ERROR_EXTENSION_NOT_PRESENT;
+-      AndroidSurfaceCreateInfo info = { VkStructureType(1000008000), nullptr, 0, ns.window };
+-      return create(vki->instance(), &info, nullptr, pSurface);
+-    }
+-#endif
+-    SDL_Window* window = fromHwnd(hWindow);
+-
+-    return SDL_Vulkan_CreateSurface(window, vki->instance(), pSurface)
+-         ? VK_SUCCESS
+-         : VK_ERROR_OUT_OF_HOST_MEMORY;
+-  }
+-
+-}
+\ No newline at end of file
+diff --git a/src/wsi/sdl2/wsi_window_sdl2.cpp b/src/wsi/sdl2/wsi_window_sdl2.cpp
+deleted file mode 100644
+index b98d0f0..0000000
+--- a/src/wsi/sdl2/wsi_window_sdl2.cpp
++++ /dev/null
+@@ -1,148 +0,0 @@
+-#include "../wsi_window.h"
+-
+-#include "wsi_helpers_sdl2.h"
+-#include "wsi_native_surface.h"
+-
+-#include <windows.h>
+-#include <wsi/native_wsi.h>
+-
+-#include "../../util/util_string.h"
+-#include "../../util/log/log.h"
+-
+-namespace dxvk::wsi {
+-
+-  void getWindowSize(
+-        HWND      hWindow,
+-        uint32_t* pWidth,
+-        uint32_t* pHeight) {
+-    NativeSurface ns;
+-    if (nativeSurface(hWindow, &ns)) {
+-      if (pWidth) *pWidth = ns.width;
+-      if (pHeight) *pHeight = ns.height;
+-      return;
+-    }
+-    SDL_Window* window = fromHwnd(hWindow);
+-
+-    int32_t w, h;
+-    SDL_GetWindowSize(window, &w, &h);
+-
+-    if (pWidth)
+-      *pWidth = uint32_t(w);
+-
+-    if (pHeight)
+-      *pHeight = uint32_t(h);
+-  }
+-
+-
+-  void resizeWindow(
+-          HWND             hWindow,
+-          DxvkWindowState* pState,
+-          uint32_t         Width,
+-          uint32_t         Height) {
+-    if (nativeSurface(hWindow, nullptr)) return;
+-    SDL_Window* window = fromHwnd(hWindow);
+-
+-    SDL_SetWindowSize(window, int32_t(Width), int32_t(Height));
+-  }
+-
+-
+-  bool setWindowMode(
+-          HMONITOR         hMonitor,
+-          HWND             hWindow,
+-    const WsiMode*         pMode,
+-          bool             EnteringFullscreen) {
+-    if (nativeSurface(hWindow, nullptr)) return true;
+-    const int32_t displayId    = fromHmonitor(hMonitor);
+-    SDL_Window* window         = fromHwnd(hWindow);
+-
+-    if (!isDisplayValid(displayId))
+-      return false;
+-
+-    SDL_DisplayMode wantedMode = { };
+-    wantedMode.w            = pMode->width;
+-    wantedMode.h            = pMode->height;
+-    wantedMode.refresh_rate = pMode->refreshRate.numerator != 0
+-      ? pMode->refreshRate.numerator / pMode->refreshRate.denominator
+-      : 0;
+-    // TODO: Implement lookup format for bitsPerPixel here.
+-
+-    SDL_DisplayMode mode = { };
+-    if (SDL_GetClosestDisplayMode(displayId, &wantedMode, &mode) == nullptr) {
+-      Logger::err(str::format("SDL2 WSI: setWindowMode: SDL_GetClosestDisplayMode: ", SDL_GetError()));
+-      return false;
+-    }
+-
+-    if (SDL_SetWindowDisplayMode(window, &mode) != 0) {
+-      Logger::err(str::format("SDL2 WSI: setWindowMode: SDL_SetWindowDisplayMode: ", SDL_GetError()));
+-      return false;
+-    }
+-
+-    return true;
+-  }
+-
+-
+-
+-  bool enterFullscreenMode(
+-          HMONITOR         hMonitor,
+-          HWND             hWindow,
+-          DxvkWindowState* pState,
+-          bool             ModeSwitch) {
+-    if (nativeSurface(hWindow, nullptr)) return true;
+-    const int32_t displayId    = fromHmonitor(hMonitor);
+-    SDL_Window* window         = fromHwnd(hWindow);
+-
+-    if (!isDisplayValid(displayId))
+-      return false;
+-
+-    uint32_t flags = ModeSwitch
+-        ? SDL_WINDOW_FULLSCREEN
+-        : SDL_WINDOW_FULLSCREEN_DESKTOP;
+-    
+-    // TODO: Set this on the correct monitor.
+-    // Docs aren't clear on this...
+-    if (SDL_SetWindowFullscreen(window, flags) != 0) {
+-      Logger::err(str::format("SDL2 WSI: enterFullscreenMode: SDL_SetWindowFullscreen: ", SDL_GetError()));
+-      return false;
+-    }
+-
+-    return true;
+-  }
+-
+-
+-  bool leaveFullscreenMode(
+-          HWND             hWindow,
+-          DxvkWindowState* pState) {
+-    if (nativeSurface(hWindow, nullptr)) return true;
+-    SDL_Window* window = fromHwnd(hWindow);
+-
+-    if (SDL_SetWindowFullscreen(window, 0) != 0) {
+-      Logger::err(str::format("SDL2 WSI: leaveFullscreenMode: SDL_SetWindowFullscreen: ", SDL_GetError()));
+-      return false;
+-    }
+-
+-    return true;
+-  }
+-
+-
+-  bool restoreDisplayMode(HMONITOR hMonitor) {
+-    const int32_t displayId = fromHmonitor(hMonitor);
+-    return isDisplayValid(displayId);
+-  }
+-
+-
+-  HMONITOR getWindowMonitor(HWND hWindow) {
+-    if (nativeSurface(hWindow, nullptr)) return toHmonitor(0);
+-    SDL_Window* window      = fromHwnd(hWindow);
+-    const int32_t displayId = SDL_GetWindowDisplayIndex(window);
+-
+-    return toHmonitor(displayId);
+-  }
+-
+-
+-  bool isWindow(HWND hWindow) {
+-    if (nativeSurface(hWindow, nullptr)) return true;
+-    SDL_Window* window = fromHwnd(hWindow);
+-    return window != nullptr;
+-  }
+-
+-}
+\ No newline at end of file
+diff --git a/src/wsi/sdl3/wsi_helpers_sdl3.h b/src/wsi/sdl3/wsi_helpers_sdl3.h
+new file mode 100644
+index 0000000..ec4b7e8
+--- /dev/null
++++ b/src/wsi/sdl3/wsi_helpers_sdl3.h
+@@ -0,0 +1,21 @@
++#pragma once
++
++#include <SDL3/SDL.h>
++#include <SDL3/SDL_vulkan.h>
++
++#include "../wsi_monitor.h"
++
++namespace dxvk {
++
++  inline bool isDisplayValid(int32_t displayId) {
++    int displayCount = 0;
++    SDL_DisplayID* displays = SDL_GetDisplays(&displayCount);
++    const bool valid = displays != nullptr
++                    && displayId >= 0
++                    && displayId < displayCount;
++    if (displays)
++      SDL_free(displays);
++    return valid;
++  }
++
++}
+\ No newline at end of file
+diff --git a/src/wsi/sdl3/wsi_mode_sdl3.cpp b/src/wsi/sdl3/wsi_mode_sdl3.cpp
+new file mode 100644
+index 0000000..baf805d
+--- /dev/null
++++ b/src/wsi/sdl3/wsi_mode_sdl3.cpp
+@@ -0,0 +1,101 @@
++#include "../wsi_mode.h"
++
++#include "wsi_helpers_sdl3.h"
++
++#include <wsi/native_wsi.h>
++
++#include "../../util/util_string.h"
++#include "../../util/log/log.h"
++
++namespace dxvk::wsi {
++
++  static inline uint32_t roundToNextPow2(uint32_t num) {
++    if (num-- == 0)
++      return 0;
++
++    num |= num >> 1; num |= num >> 2;
++    num |= num >> 4; num |= num >> 8;
++    num |= num >> 16;
++
++    return ++num;
++  }
++
++
++  static inline void convertMode(const SDL_DisplayMode& mode, WsiMode* pMode) {
++    pMode->width          = uint32_t(mode.w);
++    pMode->height         = uint32_t(mode.h);
++    pMode->refreshRate    = mode.refresh_rate_numerator != 0 && mode.refresh_rate_denominator != 0
++      ? WsiRational{ uint32_t(mode.refresh_rate_numerator), uint32_t(mode.refresh_rate_denominator) }
++      : WsiRational{ uint32_t(mode.refresh_rate) * 1000, 1000 };
++    // BPP should always be a power of two
++    // to match Windows behaviour of including padding.
++    pMode->bitsPerPixel   = roundToNextPow2(SDL_BITSPERPIXEL(mode.format));
++    pMode->interlaced     = false;
++  }
++
++
++  bool getDisplayMode(
++          HMONITOR         hMonitor,
++          uint32_t         ModeNumber,
++          WsiMode*         pMode) {
++    const int32_t displayId    = fromHmonitor(hMonitor);
++
++    if (!isDisplayValid(displayId))
++      return false;
++
++    // SDL3 replaced SDL_GetDisplayMode with an array-returning query.
++    int modeCount = 0;
++    SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(SDL_DisplayID(displayId), &modeCount);
++    if (!modes || int(ModeNumber) >= modeCount) {
++      if (modes)
++        SDL_free(modes);
++      return false;
++    }
++
++    convertMode(*modes[ModeNumber], pMode);
++    SDL_free(modes);
++
++    return true;
++  }
++
++
++  bool getCurrentDisplayMode(
++          HMONITOR         hMonitor,
++          WsiMode*         pMode) {
++    const int32_t displayId    = fromHmonitor(hMonitor);
++
++    if (!isDisplayValid(displayId))
++      return false;
++
++    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_DisplayID(displayId));
++    if (!mode) {
++      Logger::err(str::format("SDL_GetCurrentDisplayMode: ", SDL_GetError()));
++      return false;
++    }
++
++    convertMode(*mode, pMode);
++
++    return true;
++  }
++
++
++  bool getDesktopDisplayMode(
++          HMONITOR         hMonitor,
++          WsiMode*         pMode) {
++    const int32_t displayId    = fromHmonitor(hMonitor);
++
++    if (!isDisplayValid(displayId))
++      return false;
++
++    const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_DisplayID(displayId));
++    if (!mode) {
++      Logger::err(str::format("SDL_GetDesktopDisplayMode: ", SDL_GetError()));
++      return false;
++    }
++
++    convertMode(*mode, pMode);
++
++    return true;
++  }
++
++}
+\ No newline at end of file
+diff --git a/src/wsi/sdl3/wsi_monitor_sdl3.cpp b/src/wsi/sdl3/wsi_monitor_sdl3.cpp
+new file mode 100644
+index 0000000..3707e0f
+--- /dev/null
++++ b/src/wsi/sdl3/wsi_monitor_sdl3.cpp
+@@ -0,0 +1,63 @@
++#include "../wsi_monitor.h"
++
++#include "wsi_helpers_sdl3.h"
++
++#include <windows.h>
++#include <wsi/native_wsi.h>
++
++#include <string>
++#include <sstream>
++
++namespace dxvk::wsi {
++
++  HMONITOR getDefaultMonitor() {
++    return enumMonitors(0);
++  }
++
++
++  HMONITOR enumMonitors(uint32_t index) {
++    return isDisplayValid(int32_t(index))
++      ? toHmonitor(index)
++      : nullptr;
++  }
++
++  bool getDisplayName(
++          HMONITOR         hMonitor,
++          WCHAR            (&Name)[32]) {
++    const int32_t displayId    = fromHmonitor(hMonitor);
++
++    if (!isDisplayValid(displayId))
++      return false;
++
++    std::wstringstream nameStream;
++    nameStream << LR"(\\.\DISPLAY)" << (displayId + 1);
++
++    std::wstring name = nameStream.str();
++
++    std::memset(Name, 0, sizeof(Name));
++    name.copy(Name, name.length(), 0);
++
++    return true;
++  }
++
++
++  bool getDesktopCoordinates(
++          HMONITOR         hMonitor,
++          RECT*            pRect) {
++    const int32_t displayId    = fromHmonitor(hMonitor);
++
++    if (!isDisplayValid(displayId))
++      return false;
++
++    SDL_Rect rect = { };
++    SDL_GetDisplayBounds(SDL_DisplayID(displayId), &rect);
++
++    pRect->left   = rect.x;
++    pRect->top    = rect.y;
++    pRect->right  = rect.x + rect.w;
++    pRect->bottom = rect.y + rect.h;
++
++    return true;
++  }
++
++}
+\ No newline at end of file
+diff --git a/src/wsi/sdl3/wsi_native_surface.cpp b/src/wsi/sdl3/wsi_native_surface.cpp
+new file mode 100644
+index 0000000..f6b9493
+--- /dev/null
++++ b/src/wsi/sdl3/wsi_native_surface.cpp
+@@ -0,0 +1,27 @@
++#include "wsi_native_surface.h"
++
++#include <mutex>
++
++namespace {
++  std::mutex g_lock;
++  void*      g_hwnd;
++  dxvk::wsi::NativeSurface g_surface;
++}
++
++namespace dxvk::wsi {
++  bool nativeSurface(HWND hWindow, NativeSurface* pOut) {
++    std::lock_guard<std::mutex> lock(g_lock);
++    if (!g_hwnd || (void*)hWindow != g_hwnd)
++      return false;
++    if (pOut)
++      *pOut = g_surface;
++    return true;
++  }
++}
++
++extern "C" __attribute__((visibility("default")))
++void dxvk_native_surface(void* hwnd, void* window, uint32_t width, uint32_t height) {
++  std::lock_guard<std::mutex> lock(g_lock);
++  g_hwnd = window ? hwnd : nullptr;
++  g_surface = { window, width, height };
++}
+diff --git a/src/wsi/sdl3/wsi_native_surface.h b/src/wsi/sdl3/wsi_native_surface.h
+new file mode 100644
+index 0000000..fc7c386
+--- /dev/null
++++ b/src/wsi/sdl3/wsi_native_surface.h
+@@ -0,0 +1,15 @@
++#pragma once
++
++// Port: a second Android display (the HUD screen) is not an SDL window. The
++// game registers its ANativeWindow under a made-up HWND with
++// dxvk_native_surface(); the SDL3 WSI functions treat that HWND as a plain
++// Vulkan surface of the given size.
++#include <windows.h>
++#include <cstdint>
++
++namespace dxvk::wsi {
++  struct NativeSurface { void* window; uint32_t width, height; };
++  bool nativeSurface(HWND hWindow, NativeSurface* pOut);
++}
++
++extern "C" void dxvk_native_surface(void* hwnd, void* window, uint32_t width, uint32_t height);
+diff --git a/src/wsi/sdl3/wsi_presenter_sdl3.cpp b/src/wsi/sdl3/wsi_presenter_sdl3.cpp
+new file mode 100644
+index 0000000..d5475b8
+--- /dev/null
++++ b/src/wsi/sdl3/wsi_presenter_sdl3.cpp
+@@ -0,0 +1,49 @@
++#include "../wsi_presenter.h"
++
++#include <SDL3/SDL.h>
++#include <SDL3/SDL_vulkan.h>
++
++#include <wsi/native_wsi.h>
++
++#include "wsi_native_surface.h"
++
++#ifdef __ANDROID__
++// VK_KHR_android_surface by hand: the NDK's vulkan_android.h is newer than
++// dxvk's Vulkan headers.
++namespace {
++  struct AndroidSurfaceCreateInfo {
++    VkStructureType sType;
++    const void*     pNext;
++    VkFlags         flags;
++    void*           window;
++  };
++  typedef VkResult (VKAPI_PTR *PFN_CreateAndroidSurface)(
++    VkInstance, const AndroidSurfaceCreateInfo*, const VkAllocationCallbacks*, VkSurfaceKHR*);
++}
++#endif
++
++namespace dxvk::wsi {
++
++  VkResult createSurface(
++          HWND                hWindow,
++    const Rc<vk::InstanceFn>& vki,
++          VkSurfaceKHR*       pSurface) {
++#ifdef __ANDROID__
++    NativeSurface ns;
++    if (nativeSurface(hWindow, &ns)) {
++      auto create = reinterpret_cast<PFN_CreateAndroidSurface>(
++        vki->sym("vkCreateAndroidSurfaceKHR"));
++      if (!create)
++        return VK_ERROR_EXTENSION_NOT_PRESENT;
++      AndroidSurfaceCreateInfo info = { VkStructureType(1000008000), nullptr, 0, ns.window };
++      return create(vki->instance(), &info, nullptr, pSurface);
++    }
++#endif
++    SDL_Window* window = fromHwnd(hWindow);
++
++    return SDL_Vulkan_CreateSurface(window, vki->instance(), nullptr, pSurface)
++         ? VK_SUCCESS
++         : VK_ERROR_OUT_OF_HOST_MEMORY;
++  }
++
++}
+\ No newline at end of file
+diff --git a/src/wsi/sdl3/wsi_window_sdl3.cpp b/src/wsi/sdl3/wsi_window_sdl3.cpp
+new file mode 100644
+index 0000000..5a04d58
+--- /dev/null
++++ b/src/wsi/sdl3/wsi_window_sdl3.cpp
+@@ -0,0 +1,162 @@
++#include "../wsi_window.h"
++
++#include "wsi_helpers_sdl3.h"
++#include "wsi_native_surface.h"
++
++#include <windows.h>
++#include <wsi/native_wsi.h>
++
++#include "../../util/util_string.h"
++#include "../../util/log/log.h"
++
++namespace dxvk::wsi {
++
++  void getWindowSize(
++        HWND      hWindow,
++        uint32_t* pWidth,
++        uint32_t* pHeight) {
++    NativeSurface ns;
++    if (nativeSurface(hWindow, &ns)) {
++      if (pWidth) *pWidth = ns.width;
++      if (pHeight) *pHeight = ns.height;
++      return;
++    }
++    SDL_Window* window = fromHwnd(hWindow);
++
++    int32_t w, h;
++    SDL_GetWindowSize(window, &w, &h);
++
++    if (pWidth)
++      *pWidth = uint32_t(w);
++
++    if (pHeight)
++      *pHeight = uint32_t(h);
++  }
++
++
++  void resizeWindow(
++          HWND             hWindow,
++          DxvkWindowState* pState,
++          uint32_t         Width,
++          uint32_t         Height) {
++    if (nativeSurface(hWindow, nullptr)) return;
++    SDL_Window* window = fromHwnd(hWindow);
++
++    SDL_SetWindowSize(window, int32_t(Width), int32_t(Height));
++  }
++
++
++  bool setWindowMode(
++          HMONITOR         hMonitor,
++          HWND             hWindow,
++    const WsiMode*         pMode,
++          bool             EnteringFullscreen) {
++    if (nativeSurface(hWindow, nullptr)) return true;
++    const int32_t displayId    = fromHmonitor(hMonitor);
++    SDL_Window* window         = fromHwnd(hWindow);
++
++    if (!isDisplayValid(displayId))
++      return false;
++
++    const float wantedRefresh = pMode->refreshRate.numerator != 0 && pMode->refreshRate.denominator != 0
++      ? float(pMode->refreshRate.numerator) / float(pMode->refreshRate.denominator)
++      : 0.0f;
++    // TODO: Implement lookup format for bitsPerPixel here.
++
++    SDL_DisplayMode mode = { };
++    if (!SDL_GetClosestFullscreenDisplayMode(
++            SDL_DisplayID(displayId),
++            int(pMode->width), int(pMode->height),
++            wantedRefresh, false, &mode)) {
++      Logger::err(str::format("SDL3 WSI: setWindowMode: SDL_GetClosestFullscreenDisplayMode: ", SDL_GetError()));
++      return false;
++    }
++
++    if (!SDL_SetWindowFullscreenMode(window, &mode)) {
++      Logger::err(str::format("SDL3 WSI: setWindowMode: SDL_SetWindowFullscreenMode: ", SDL_GetError()));
++      return false;
++    }
++
++    return true;
++  }
++
++
++
++  bool enterFullscreenMode(
++          HMONITOR         hMonitor,
++          HWND             hWindow,
++          DxvkWindowState* pState,
++          bool             ModeSwitch) {
++    if (nativeSurface(hWindow, nullptr)) return true;
++    const int32_t displayId    = fromHmonitor(hMonitor);
++    SDL_Window* window         = fromHwnd(hWindow);
++
++    if (!isDisplayValid(displayId))
++      return false;
++
++    // SDL3 dropped SDL_WINDOW_FULLSCREEN_DESKTOP; enabling fullscreen
++    // directly covers both the desktop and exclusive cases.
++    (void)ModeSwitch;
++    // TODO: Set this on the correct monitor.
++    // Docs aren't clear on this...
++    if (!SDL_SetWindowFullscreen(window, true)) {
++      Logger::err(str::format("SDL3 WSI: enterFullscreenMode: SDL_SetWindowFullscreen: ", SDL_GetError()));
++      return false;
++    }
++
++    return true;
++  }
++
++
++  bool leaveFullscreenMode(
++          HWND             hWindow,
++          DxvkWindowState* pState) {
++    if (nativeSurface(hWindow, nullptr)) return true;
++    SDL_Window* window = fromHwnd(hWindow);
++
++    if (!SDL_SetWindowFullscreen(window, false)) {
++      Logger::err(str::format("SDL3 WSI: leaveFullscreenMode: SDL_SetWindowFullscreen: ", SDL_GetError()));
++      return false;
++    }
++
++    return true;
++  }
++
++
++  bool restoreDisplayMode(HMONITOR hMonitor) {
++    const int32_t displayId = fromHmonitor(hMonitor);
++    return isDisplayValid(displayId);
++  }
++
++
++  HMONITOR getWindowMonitor(HWND hWindow) {
++    if (nativeSurface(hWindow, nullptr)) return toHmonitor(0);
++    SDL_Window* window = fromHwnd(hWindow);
++    const SDL_DisplayID displayId = SDL_GetDisplayForWindow(window);
++
++    // SDL3 identifies displays by ID rather than index; map the window's
++    // display back to its enumeration index for the HMONITOR encoding.
++    int32_t displayIndex = 0;
++    int displayCount = 0;
++    SDL_DisplayID* displays = SDL_GetDisplays(&displayCount);
++    if (displays) {
++      for (int i = 0; i < displayCount; ++i) {
++        if (displays[i] == displayId) {
++          displayIndex = i;
++          break;
++        }
++      }
++      SDL_free(displays);
++    }
++
++    return toHmonitor(displayIndex);
++  }
++
++
++  bool isWindow(HWND hWindow) {
++    if (nativeSurface(hWindow, nullptr)) return true;
++    SDL_Window* window = fromHwnd(hWindow);
++    return window != nullptr;
++  }
++
++}
+\ No newline at end of file

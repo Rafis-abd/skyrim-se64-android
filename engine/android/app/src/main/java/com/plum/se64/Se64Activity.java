@@ -227,7 +227,7 @@ public class Se64Activity extends SDLActivity {
 
     @Override
     protected String[] getLibraries() {
-        return new String[]{"SDL2", "main"};
+        return new String[]{"SDL3", "main"};
     }
 
     @Override
@@ -1003,7 +1003,7 @@ public class Se64Activity extends SDLActivity {
         }
         super.onDestroy();
         // Terminate the isolated game process after clean SDL/driver teardown so Android
-        // never reuses stale SDL2 window or native static state on the next Play tap
+        // never reuses stale SDL3 window or native static state on the next Play tap
         // (SDL_CreateWindow would fail with "Android only supports one window" and
         // se64_watch.kill_request would stay 1). Se64LauncherActivity lives in :launcher.
         if (!isChangingConfigurations()) {

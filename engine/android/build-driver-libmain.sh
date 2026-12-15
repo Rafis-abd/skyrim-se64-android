@@ -13,7 +13,7 @@
 #   SE64_POOL           accepted-prefix objects dir (translated-arm64.o)
 #   SE64_ARMRUN         se64-armrun dir (translated-current-arm64.o)
 #   SE64_FP_DIR         se64-fp64 dir (arm/softfloat.a)
-#   SE64_SDL_INCLUDE    SDL2 headers (donor source)
+#   SE64_SDL_INCLUDE    SDL3 headers (donor source)
 #   SE64_DRIVER_OUT     output dir (default ./build-driver)
 set -eu
 
@@ -25,7 +25,7 @@ armfull=${SE64_ARMFULL:-/armfull}
 pool=${SE64_POOL:-/pool}
 armrun=${SE64_ARMRUN:-/armrun}
 fp=${SE64_FP_DIR:-/fp64}
-sdl_inc=${SE64_SDL_INCLUDE:-/donor/source/android/app/jni/SDL2/include}
+sdl_inc=${SE64_SDL_INCLUDE:-/donor/source/android/app/jni/SDL3/include}
 out=${SE64_DRIVER_OUT:-$here/build-driver}
 ffmpeg=${SE64_FFMPEG_ARM64:-/ffmpeg}
 prefix_object=${SE64_POOL_OBJECT:-$pool/translated-arm64.o}
@@ -44,8 +44,8 @@ test -s "$staged/worker-locale.c"       || { echo "missing $staged/worker-locale
 test -s "$prefix_object"      || { echo "missing $pool/translated-arm64.o" >&2; exit 2; }
 test -s "$current_object" || { echo "missing armrun translated-current" >&2; exit 2; }
 test -s "$softfloat_archive"           || { echo "missing $fp/arm/softfloat.a" >&2; exit 2; }
-test -s "$sdl_inc/SDL.h"                || { echo "missing SDL headers: $sdl_inc" >&2; exit 2; }
-for f in libSDL2.so libc++_shared.so libse64_bink1.so libse64_d3d11.so libse64_d3d11_guest_bridge.so libse64_dxgi.so libse64_dxgi_guest_bridge.so; do
+test -s "$sdl_inc/SDL3/SDL.h"                || { echo "missing SDL headers: $sdl_inc" >&2; exit 2; }
+for f in libSDL3.so libc++_shared.so libse64_bink1.so libse64_d3d11.so libse64_d3d11_guest_bridge.so libse64_dxgi.so libse64_dxgi_guest_bridge.so; do
     test -s "$armfull/lib/$f" || { echo "missing $armfull/lib/$f" >&2; exit 2; }
 done
 
@@ -152,7 +152,7 @@ if [ "$linkage" = exec ]; then
     "$cc" $flags $incs -c "$repo/android_perf64.c" -o "$out/android-perf.o"
     "$cc" -shared -o "$out/libmain.so" "$out/se64_main.o" "$out/se64-diagnostics.o" \
         "$out/se64_present_sw.o" "$out/se64_present_row.o" "$out/se64_present_ahb.o" "$out/android-perf.o" -L"$armfull/lib" \
-        -lSDL2 -llog -landroid -lz -Wl,--no-undefined -Wl,-soname,libmain.so -Wl,-z,max-page-size=16384
+        -lSDL3 -llog -landroid -lz -Wl,--no-undefined -Wl,-soname,libmain.so -Wl,-z,max-page-size=16384
     "$cc" $flags $incs -c "$here/driver_exec_entry64.c" -o "$out/driver-exec-entry.o"
 else
     "$cc" $flags $incs -DSE64_ANDROID_DRIVER -I"$here/app/src/main/cpp" \
@@ -161,7 +161,7 @@ fi
 
 # Link the driver, its immutable accepted-prefix object, today's translation,
 # softfloat and the native providers (window/audio/input) plus the DXVK guest
-# bridges, Bink provider and SDL2 from the armfull package.
+# bridges, Bink provider and SDL3 from the armfull package.
 # System -lz below is required by WIC as well as the existing shell/audio.
 # 16 KB max-page-size keeps the .so installable on 16 KB-page devices.
 if [ "$linkage" = exec ]; then
@@ -184,7 +184,7 @@ runtime_exports=$(python3 "$repo/driver_exports64.py" flags)
     "$out/native-window-sdl.o" "$out/wic-native.o" "$out/xaudio27.o" "$out/xwma-native.o" \
     -Wl,--start-group "$ffmpeg/lib/libavcodec.a" "$ffmpeg/lib/libavutil.a" -Wl,--end-group \
     -L"$armfull/lib" -Wl,-rpath,'$ORIGIN' -Wl,-soname,"$driver_soname" \
-    -lse64_d3d11_guest_bridge -lse64_dxgi_guest_bridge -lse64_bink1 -lSDL2 \
+    -lse64_d3d11_guest_bridge -lse64_dxgi_guest_bridge -lse64_bink1 -lSDL3 \
     -lm -ldl -llog -landroid -lz \
     -Wl,--allow-multiple-definition -Wl,--no-undefined -Wl,--export-dynamic \
     -Wl,--version-script,"$here/driver_symbols64.map" \

@@ -13,7 +13,7 @@
 // bridge stops instead.
 #include "dxvk_platform_exts.h"
 
-#include "sdl2/wsi_native_surface.h"
+#include "sdl3/wsi_native_surface.h"
 
 #include <cstdint>
 #include <cstdlib>

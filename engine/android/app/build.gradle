@@ -2,15 +2,15 @@ plugins { id 'com.android.application' }
 
 /* Private native inputs come from local.properties (never committed):
  *   sdk.dir            - Android SDK with platform 34 and NDK 27.2.12479018
- *   sdl2.dir           - SDL2 source tree (built by CMake; preferred)
- *   sdl2.prebuilt.dir  - dir containing include/ + lib/arm64-v8a/libSDL2.so
+ *   sdl3.dir           - SDL3 source tree (built by CMake; preferred)
+ *   sdl3.prebuilt.dir  - dir containing include/ + lib/arm64-v8a/libSDL3.so
  *   dxvk.dir           - private donor DXVK dir (arm-offscreen/ + source/) -> headless present path
  */
 def localProps = new Properties()
 def localPropsFile = rootProject.file('local.properties')
 if (localPropsFile.isFile()) localPropsFile.withInputStream { localProps.load(it) }
-def sdl2Source = localProps.getProperty('sdl2.dir')
-def sdl2Prebuilt = localProps.getProperty('sdl2.prebuilt.dir')
+def sdl3Source = localProps.getProperty('sdl3.dir')
+def sdl3Prebuilt = localProps.getProperty('sdl3.prebuilt.dir')
 def dxvkDir = localProps.getProperty('dxvk.dir')
 def driverSource = localProps.getProperty('driver.source')
 def driverIncludes = localProps.getProperty('driver.includes')
@@ -23,13 +23,13 @@ if (privateBuildDir != null && !privateBuildDir.isEmpty()) {
 }
 
 def cmakeArgs = ['-DANDROID_STL=c++_shared']
-if (sdl2Source != null) {
-    cmakeArgs << "-DSE64_SDL2_SOURCE=${sdl2Source}"
-} else if (sdl2Prebuilt != null) {
-    cmakeArgs << "-DSE64_SDL2_INCLUDE_DIR=${sdl2Prebuilt}/include"
-    cmakeArgs << "-DSE64_SDL2_LIBRARY=${sdl2Prebuilt}/lib/arm64-v8a/libSDL2.so"
+if (sdl3Source != null) {
+    cmakeArgs << "-DSE64_SDL3_SOURCE=${sdl3Source}"
+} else if (sdl3Prebuilt != null) {
+    cmakeArgs << "-DSE64_SDL3_INCLUDE_DIR=${sdl3Prebuilt}/include"
+    cmakeArgs << "-DSE64_SDL3_LIBRARY=${sdl3Prebuilt}/lib/arm64-v8a/libSDL3.so"
 } else {
-    throw new GradleException('local.properties must define sdl2.dir or sdl2.prebuilt.dir (see android/README.md)')
+    throw new GradleException('local.properties must define sdl3.dir or sdl3.prebuilt.dir (see android/README.md)')
 }
 if (dxvkDir != null) {
     cmakeArgs << "-DSE64_DXVK_DIR=${dxvkDir}"

@@ -35,8 +35,8 @@ test -x "$bt/apksigner" || { echo "missing apksigner: $bt" >&2; exit 2; }
 test -s "$jar"        || { echo "missing platform jar: $jar" >&2; exit 2; }
 test -d "$jnilibs/arm64-v8a" || { echo "missing $jnilibs/arm64-v8a" >&2; exit 2; }
 test -s "$jnilibs/arm64-v8a/libmain.so" || { echo "missing libmain.so in $jnilibs/arm64-v8a" >&2; exit 2; }
-grep -Fq 'return new String[]{"SDL2", "main"};' "$proj/app/src/main/java/com/plum/se64/Se64Activity.java" || {
-    echo 'Se64Activity must load SDL2 before main' >&2; exit 2;
+grep -Fq 'return new String[]{"SDL3", "main"};' "$proj/app/src/main/java/com/plum/se64/Se64Activity.java" || {
+    echo 'Se64Activity must load SDL3 before main' >&2; exit 2;
 }
 
 work=$(mktemp -d)

@@ -55,7 +55,7 @@ Das Projekt übersetzt deine legal erworbene Windows-Datei `SkyrimSE.exe` direkt
 
 - **Statischer ARM64-Recompiler (`engine/`)**: Übersetzt `SkyrimSE.exe` per AOT-Kompilierung in nativen ARM64-Code (`libse64bodybaseline.so`, `libse64native.so`, `libse64_driver_exec.so`) inkl. 16-KiB-ELF-Ausrichtung, direktem D3D11-Multi-Draw-Batching sowie nativen ARM64/NEON-Kernels für Scene-Graph-Culling, Schatten-Akkumulation und Job-Scheduling (`nt_mnfix64.h`).
 - **Vulkan-Grafik (`DXVK-Native`)**: Direct3D 11 -> Vulkan-Übersetzung kompiliert mit `-O2 -march=armv8.2-a+lse`, fusioniertem IB+VB0+DrawIndexed- und Constant-Buffer-Upload-Pfad, automatischem Fullscreen-`LOAD_OP_DONT_CARE`-Tile-Discard, 8×-AF-Cap, exakter FP32-Shader-Präzision sowie Adreno-Stabilitätsfixes (`d3d11.floatControls = False`, BGRA-Vertex-Swizzle, AHB-Presenter) für **natives 1920×1080 mit 60 FPS ohne FSR**.
-- **Audio & Video**: Native SDL2/Android-Audioausgabe, vektorisierter XAudio2.7-Block-Mixer, statisches FFmpeg-Subset für Bink-Videos und xWMA-Audio, optional gelifteter Original-XAudio2.7-Hall (oder Näherungs-Hall als Fallback).
+- **Audio & Video**: Native SDL3/Android-Audioausgabe, vektorisierter XAudio2.7-Block-Mixer, statisches FFmpeg-Subset für Bink-Videos und xWMA-Audio, optional gelifteter Original-XAudio2.7-Hall (oder Näherungs-Hall als Fallback).
 - **Android-App-Oberfläche (DE / EN) & Natives SKSE64**: Passt sich automatisch an die Android-Systemsprache an (Deutsch oder Englisch) mit **16:9 / 16:10 / 4:3 (Z Fold)**-Seitenverhältnissen + 50–100 % Render-Skala + optionalem FSR 1.0, FPS-Optionen, Touch-Steuerungs-Editor, Gamepad-Unterstützung, **1-Tap-In-Game-Konsole (`~`) + Bildschirmtastatur-Shortcut**, Mod-Manager (inkl. Joy-of-Perspective-/XPMSE-/Alternate-Conversation-Camera-Regeln), BodySlide-/FNIS-Integration, universellem Ego-Perspektiven-Body-ARMA-Guard und nativen ARM64-SKSE64-Runtimes (**839 Papyrus-Natives**: SkyUI/MCM Helper, JContainers, PapyrusUtil, PO3 Tweaks/Papyrus Extender, RaceMenu/SKEE, CBPC, FSMP, OAR + OAR-IED Conditions, Alternate Conversation Camera, SmoothCam 1.8.1, TrueHUD 1.1.10, Simple Dual Sheath / IED, Go to bed, Actor Limit Fix, Scrambled Bugs, HipGuard).
 - **Dedizierter Koop-Server (`coop-server/`)**: Selbst gehosteter Rust-Server mit `se64coop://`-Einladungslinks, Live-Spieler-Synchronisation, gemeinsamer Welt, Item-Tausch zwischen Spielern und gemeinsamen NPC-Gesprächen im BG3-Stil.
 
@@ -116,7 +116,7 @@ Falls du keinen PC hast, kannst du deine APK komplett privat auf GitHub-Actions-
 4. Im Tab **Actions** -> **Build APK (BYOG Private Cloud)** -> **Run workflow** starten (nutzt `--jobs 3` + vorgebautes Clean-Room-Builder-Image; die fertige private APK `skyrim-se64-android-apk` nach Fertigstellung herunterladen, automatische Löschung nach 3 Tagen).
 
 Das Skript erledigt automatisch:
-1. Bau (oder Pull per `--pull-image`) des sauberen Docker-Images `skyrim-se64-builder:latest` (Android NDK r27c, SDK 34, OpenJDK 17, Rust, Python/Capstone/Unicorn, FFmpeg 6.1.2, gepatchtes DXVK-Native + SDL2).
+1. Bau (oder Pull per `--pull-image`) des sauberen Docker-Images `skyrim-se64-builder:latest` (Android NDK r27c, SDK 34, OpenJDK 17, Rust, Python/Capstone/Unicorn, FFmpeg 6.1.2, gepatchtes DXVK-Native + SDL3).
 2. Prüfung der SHA-256-Prüfsumme deiner `SkyrimSE.exe` (GOG `1.6.1179.0`).
 3. Kompilierung aller nativen Abhängigkeiten, Clean-Room `SE64Coop.esp`, Rust-Koop-Sidecar, statischer AOT-Spielbibliotheken, Driver und Android-UI komplett offline (`--network none`).
 4. Paketierung, 16-KiB-Ausrichtung und Signatur der fertigen APK unter:
@@ -242,5 +242,5 @@ python3 scripts/audit-clean-tree.py
 ## Lizenz & Hinweise
 
 - SE64 Recompiler, Runtime, Android-App und Koop-Server stehen unter der **MIT-Lizenz** (siehe [LICENSE](LICENSE)).
-- Eingebundene Open-Source-Komponenten (DXVK-Native, SDL2, Berkeley SoftFloat-3e, FFmpeg 6.1.2, Rust-Crates) behalten ihre jeweiligen Lizenzen – siehe [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Eingebundene Open-Source-Komponenten (DXVK-Native, SDL3, Berkeley SoftFloat-3e, FFmpeg 6.1.2, Rust-Crates) behalten ihre jeweiligen Lizenzen – siehe [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - *The Elder Scrolls V: Skyrim* ist eine eingetragene Marke von ZeniMax Media Inc. / Bethesda Softworks LLC. Dieses Projekt ist ein unabhängiges Open-Source-Clean-Room-Werkzeug und steht in keiner Verbindung zu Bethesda, ZeniMax oder GOG.

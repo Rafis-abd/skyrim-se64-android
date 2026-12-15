@@ -55,7 +55,7 @@ It translates your legally owned Windows `SkyrimSE.exe` directly into native ARM
 
 - **Native ARM64 Static Recompiler (`engine/`)**: AOT-lifts `SkyrimSE.exe` into ARM64 native code (`libse64bodybaseline.so` + `libse64native.so` + `libse64_driver_exec.so`) with 16 KiB ELF page alignment, direct D3D11 multi-draw batching, and native ARM64/NEON scene-graph culling, shadow-accumulation, and job-scheduler kernels (`nt_mnfix64.h`).
 - **Vulkan Graphics (`DXVK-Native`)**: Direct3D 11 -> Vulkan translation built with `-O2 -march=armv8.2-a+lse`, fused IB+VB0+DrawIndexed and WRITE_DISCARD constant-buffer upload paths, automatic fullscreen `LOAD_OP_DONT_CARE` tile discard, 8x AF cap, exact FP32 shader precision, and Adreno-specific stability fixes (`d3d11.floatControls = False`, BGRA vertex swizzle, AHB presenter) for **native 1920x1080 60 FPS without FSR**.
-- **Audio & Video**: Native SDL2 + OpenSL/AAudio output, vectorized XAudio2.7 block mixer, FFmpeg static subset for Bink video and xWMA audio, optional lifted XAudio2.7 reverb (or approximate reverb fallback).
+- **Audio & Video**: Native SDL3 + OpenSL/AAudio output, vectorized XAudio2.7 block mixer, FFmpeg static subset for Bink video and xWMA audio, optional lifted XAudio2.7 reverb (or approximate reverb fallback).
 - **Android App UI (EN / DE) & Native SKSE64**: Automatically follows your Android system language (English or German) with **16:9 / 16:10 / 4:3 (Z Fold)** aspect ratios + 50–100% render scale + optional FSR 1.0, FPS controls, touch layout editor, gamepad support, **1-tap in-game Console (`~`) + virtual keyboard shortcut**, Vortex-class Mod Manager (with Joy of Perspective / XPMSE / Alternate Conversation Camera load-order rules), BodySlide/FNIS integration, universal 1st-person body ARMA guard, and native ARM64 SKSE64 runtimes (**839 Papyrus natives**: SkyUI/MCM Helper, JContainers, PapyrusUtil, PO3 Tweaks/Papyrus Extender, RaceMenu/SKEE, CBPC, FSMP, OAR + OAR-IED Conditions, Alternate Conversation Camera, SmoothCam 1.8.1, TrueHUD 1.1.10, Simple Dual Sheath / IED, Go to bed, Actor Limit Fix, Scrambled Bugs, HipGuard).
 - **Dedicated Co-op Server (`coop-server/`)**: Self-hosted Rust server with `se64coop://` join links, live remote player synchronization, shared world state, peer-to-peer item trading, and BG3-style shared NPC dialogue.
 
@@ -116,7 +116,7 @@ If you don't own a PC, you can compile your own APK privately on GitHub's cloud 
 4. Open the **Actions** tab -> **Build APK (BYOG Private Cloud)** -> **Run workflow** (uses `--jobs 3` + prebuilt clean-room builder image; download your private `skyrim-se64-android-apk` artifact once finished, auto-deleted after 3 days).
 
 What the build does:
-1. Builds (or pulls with `--pull-image`) the clean-room `skyrim-se64-builder:latest` Docker image (Android NDK r27c, SDK 34, OpenJDK 17, Rust, Python/Capstone/Unicorn, FFmpeg 6.1.2, patched DXVK-Native + SDL2).
+1. Builds (or pulls with `--pull-image`) the clean-room `skyrim-se64-builder:latest` Docker image (Android NDK r27c, SDK 34, OpenJDK 17, Rust, Python/Capstone/Unicorn, FFmpeg 6.1.2, patched DXVK-Native + SDL3).
 2. Verifies your `SkyrimSE.exe` matches the pinned GOG `1.6.1179.0` SHA-256.
 3. Compiles all native dependencies, clean-room `SE64Coop.esp`, Rust Android Co-op sidecar, static AOT recompiled game libraries, driver, and Java UI completely offline (`--network none`).
 4. Packages, 16 KiB-aligns, and signs the APK at:
@@ -243,7 +243,7 @@ python3 scripts/audit-clean-tree.py
 ## License & Credits
 
 - SE64 recompiler, runtime, Android app, and Co-op server are licensed under the **MIT License** (see [LICENSE](LICENSE)).
-- Third-party open-source components (DXVK-Native, SDL2, Berkeley SoftFloat-3e, FFmpeg 6.1.2, Rust crates) retain their respective licenses—see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Third-party open-source components (DXVK-Native, SDL3, Berkeley SoftFloat-3e, FFmpeg 6.1.2, Rust crates) retain their respective licenses—see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - *The Elder Scrolls V: Skyrim* is a trademark of ZeniMax Media Inc. / Bethesda Softworks LLC. This project is an independent open-source clean-room compatibility & recompilation tool and is not affiliated with or endorsed by Bethesda, ZeniMax, or GOG.
 
 ### Official Lazy release gate

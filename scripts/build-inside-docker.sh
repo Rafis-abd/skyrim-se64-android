@@ -126,12 +126,12 @@ if want_stage "deps" || [ "$STAGE" = "all" ]; then
     run_lf_sh "$ENG/armrun/build-ffmpeg-arm64.sh"
 
   # ----------------------------------------------------------------------------
-  # Stage 4: SDL2 + DXVK-Native (libSDL2.so, libse64_d3d11.so, libse64_dxgi.so)
+  # Stage 4: SDL3 + DXVK-Native (libSDL3.so, libse64_d3d11.so, libse64_dxgi.so)
   # ----------------------------------------------------------------------------
-  echo "=== [4/8] Building SDL2 + DXVK-Native (ARM64 Vulkan, -O2 LSE + SE64 fused patches) ==="
+  echo "=== [4/8] Building SDL3 + DXVK-Native (ARM64 Vulkan, -O2 LSE + SE64 fused patches) ==="
   DXVK_SRC=/opt/upstream/dxvk-android/android/app/jni/dxvk
-  SDL2_SRC=/opt/upstream/dxvk-android/android/app/jni/SDL2
-  if [ ! -s "$WORK/dxvk-arm64/libse64_d3d11.so" ] || [ ! -s "$WORK/dxvk-arm64/SDL2/libSDL2.so" ]; then
+  SDL3_SRC=/opt/upstream/dxvk-android/android/app/jni/SDL3
+  if [ ! -s "$WORK/dxvk-arm64/libse64_d3d11.so" ] || [ ! -s "$WORK/dxvk-arm64/SDL3/libSDL3.so" ]; then
     DXVK_PATCHED="$WORK/dxvk-src-patched"
     DXVK_CMAKE="$WORK/dxvk-cmake-d3d11"
     rm -rf "$DXVK_PATCHED" "$DXVK_CMAKE" "$WORK/dxvk-arm64"
@@ -143,7 +143,7 @@ if want_stage "deps" || [ "$STAGE" = "all" ]; then
       cd "$DXVK_PATCHED"
       for pf in dxvk-se64-dxvkopt.patch dxvk-se64-dxvkslice.patch dxvk-se64-fbds-copy.patch \
                 dxvk-se64-presentcb.patch dxvk-se64-qdeadlock.patch dxvk-se64-fused72.patch \
-                dxvk-se64-fused73.patch dxvk-se64-gpu77.patch; do
+                dxvk-se64-fused73.patch dxvk-se64-gpu77.patch dxvk-se64-sdl3-wsi.patch; do
         [ -f "$ENG/d3d11/$pf" ] && tr -d '\r' < "$ENG/d3d11/$pf" | patch -p1 --no-backup-if-mismatch
       done
     )
@@ -156,17 +156,16 @@ if want_stage "deps" || [ "$STAGE" = "all" ]; then
       -DANDROID_STL=c++_shared \
       -DCMAKE_BUILD_TYPE=Release \
       -DDXVK_SOURCE="$DXVK_PATCHED" \
-      -DSDL2_SOURCE="$SDL2_SRC" \
-      -DSE64_CPUFEATURES="$NDK/sources/android/cpufeatures" \
+      -DSDL3_SOURCE="$SDL3_SRC" \
       -DSHADER_COMPILER="$(command -v glslangValidator)" \
       -DSE64_SDL_PRESENTATION=OFF \
       -DSE64_DXVK_BGRAVTX=ON \
       -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384"
-    cmake --build "$WORK/dxvk-arm64" --target se64_d3d11 se64_dxgi SDL2 -j"$JOBS"
+    cmake --build "$WORK/dxvk-arm64" --target se64_d3d11 se64_dxgi SDL3-shared -j"$JOBS"
   fi
   cp -L "$WORK/dxvk-arm64/libse64_d3d11.so" "$WORK/jnilibs/arm64-v8a/"
   cp -L "$WORK/dxvk-arm64/libse64_dxgi.so"  "$WORK/jnilibs/arm64-v8a/"
-  cp -L "$WORK/dxvk-arm64/SDL2/libSDL2.so"  "$WORK/jnilibs/arm64-v8a/"
+  cp -L "$WORK/dxvk-arm64/SDL3/libSDL3.so"  "$WORK/jnilibs/arm64-v8a/"
   cp -L "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" \
         "$WORK/jnilibs/arm64-v8a/"
 
@@ -285,7 +284,7 @@ if [ "$MODE" = "lazy" ] && { want_stage "lift" || want_stage "driver" || [ "$STA
   SE64_FP_SOURCE="$ENG/fp_softfloat.c" \
   SE64_FP_CFLAGS="-DSE_FP_NATIVE_FAST" \
   SE64_DRIVER_EXTRA_CFLAGS="-DSE64_POSTPREFIX_SWAP_DEFAULT=1 -DSE64_EPOCH_APPEND64=1 -I$DRV_STAGE" \
-  SE64_SDL_INCLUDE="/opt/upstream/dxvk-android/android/app/jni/SDL2/include" \
+  SE64_SDL_INCLUDE="/opt/upstream/dxvk-android/android/app/jni/SDL3/include" \
   SE64_FFMPEG_ARM64="$WORK/ffmpeg-arm64/install" \
   SE64_DRIVER_OUT="$DRV_OUT" \
     run_lf_sh "$ENG/android/build-driver-libmain.sh"
@@ -759,7 +758,7 @@ PY
   SE64_FP_SOURCE="$ENG/fp_softfloat.c" \
   SE64_FP_CFLAGS="-DSE_FP_NATIVE_FAST" \
   SE64_DRIVER_EXTRA_CFLAGS="-DSE64_POSTPREFIX_SWAP_DEFAULT=1 -DSE64_EPOCH_APPEND64=1 -I$DRV_STAGE" \
-  SE64_SDL_INCLUDE="/opt/upstream/dxvk-android/android/app/jni/SDL2/include" \
+  SE64_SDL_INCLUDE="/opt/upstream/dxvk-android/android/app/jni/SDL3/include" \
   SE64_FFMPEG_ARM64="$WORK/ffmpeg-arm64/install" \
   SE64_DRIVER_OUT="$DRV_OUT" \
     run_lf_sh "$ENG/android/build-driver-libmain.sh"

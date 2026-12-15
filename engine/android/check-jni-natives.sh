@@ -1,9 +1,9 @@
 #!/bin/sh
 # Fail the APK build if a Java native method has no exported JNI entry point
-# in the packaged SDL2 or main libraries. Run after javac, before D8/packaging.
+# in the packaged SDL3 or main libraries. Run after javac, before D8/packaging.
 set -eu
 classes=${1:?compiled class directory required}
-libs=${2:?directory with libSDL2.so and libmain.so required}
+libs=${2:?directory with libSDL3.so and libmain.so required}
 nm=${SE64_LLVM_NM:-}
 if [ -z "$nm" ]; then
     if command -v llvm-nm >/dev/null 2>&1; then nm=llvm-nm
@@ -22,7 +22,7 @@ for root, _, files in os.walk(classes):
             cls = os.path.relpath(path, classes)[:-6].replace(os.sep, '.')
             java_classes.append((cls, path))
 exports = set()
-for lib in ('libSDL2.so', 'libmain.so'):
+for lib in ('libSDL3.so', 'libmain.so'):
     path = os.path.join(libs, lib)
     if not os.path.isfile(path):
         raise SystemExit('missing native library: ' + path)

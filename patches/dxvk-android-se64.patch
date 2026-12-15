@@ -1,27 +1,3 @@
-diff --git a/android/app/jni/SDL2/CMakeLists.txt b/android/app/jni/SDL2/CMakeLists.txt
-index bfc000c..544ee33 100644
---- a/android/app/jni/SDL2/CMakeLists.txt
-+++ b/android/app/jni/SDL2/CMakeLists.txt
-@@ -1251,8 +1251,8 @@ endif()
- # Platform-specific options and settings
- if(ANDROID)
-   file(GLOB ANDROID_CORE_SOURCES ${SDL2_SOURCE_DIR}/src/core/android/*.c)
--  list(APPEND SOURCE_FILES ${ANDROID_CORE_SOURCES} ${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.c)
--  set_property(SOURCE "${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.c" APPEND_STRING PROPERTY COMPILE_FLAGS " -Wno-declaration-after-statement")
-+  list(APPEND SOURCE_FILES ${ANDROID_CORE_SOURCES} ${SE64_CPUFEATURES}/cpu-features.c)
-+  set_property(SOURCE "${SE64_CPUFEATURES}/cpu-features.c" APPEND_STRING PROPERTY COMPILE_FLAGS " -Wno-declaration-after-statement")
- 
-   if(SDL_MISC)
-     file(GLOB ANDROID_MISC_SOURCES ${SDL2_SOURCE_DIR}/src/misc/android/*.c)
-@@ -3363,7 +3363,7 @@ if(NOT WINDOWS_STORE AND NOT SDL2_DISABLE_SDL2MAIN)
- endif()
- 
- if(ANDROID)
--  target_include_directories(sdl-build-options INTERFACE "${ANDROID_NDK}/sources/android/cpufeatures")
-+  target_include_directories(sdl-build-options INTERFACE "${SE64_CPUFEATURES}")
- endif()
- 
- if(APPLE)
 diff --git a/android/app/jni/dxvk/src/d3d11/d3d11_context.cpp b/android/app/jni/dxvk/src/d3d11/d3d11_context.cpp
 index 45af2f7..c1c3b5a 100644
 --- a/android/app/jni/dxvk/src/d3d11/d3d11_context.cpp
