@@ -13,12 +13,13 @@ on_err() {
 }
 trap on_err ERR
 
-REPO=/repo
-ENG=/repo/engine
-COOP=/repo/coop-server
-GOG=/gog
-WORK=/work
-OUT=/out
+REPO="${SE64_REPO:-/repo}"
+ENG="$REPO/engine"
+COOP="$REPO/coop-server"
+GOG="${SE64_GOG_DIR:-/gog}"
+WORK="${SE64_WORK_DIR:-/work}"
+OUT="${SE64_OUT_DIR:-/out}"
+UPSTREAM="${SE64_UPSTREAM:-/opt/upstream}"
 JOBS="${SE64_JOBS:-$(nproc)}"
 STAGE="${SE64_STAGE:-all}"
 MODE="${SE64_MODE:-expert}"
@@ -117,8 +118,8 @@ if want_stage "deps" || [ "$STAGE" = "all" ]; then
   # ----------------------------------------------------------------------------
   echo "=== [3/8] Building FFmpeg 6.1.2 ARM64 static subset ==="
   mkdir -p "$WORK/ffmpeg-arm64/src"
-  ln -sf /opt/upstream/ffmpeg/ffmpeg-6.1.2.tar.xz "$WORK/ffmpeg-arm64/src/ffmpeg-6.1.2.tar.xz"
-  ln -sf /opt/upstream/ffmpeg/ffmpeg-6.1.2.tar.xz.sha256 "$WORK/ffmpeg-arm64/src/ffmpeg-6.1.2.tar.xz.sha256"
+  ln -sf "$UPSTREAM/ffmpeg/ffmpeg-6.1.2.tar.xz" "$WORK/ffmpeg-arm64/src/ffmpeg-6.1.2.tar.xz"
+  ln -sf "$UPSTREAM/ffmpeg/ffmpeg-6.1.2.tar.xz.sha256" "$WORK/ffmpeg-arm64/src/ffmpeg-6.1.2.tar.xz.sha256"
   SE64_FFMPEG_ROOT="$WORK/ffmpeg-arm64" \
   SE64_FFMPEG_ARM64="$WORK/ffmpeg-arm64/install" \
   SE64_FFMPEG_JOBS="$JOBS" \
@@ -129,8 +130,8 @@ if want_stage "deps" || [ "$STAGE" = "all" ]; then
   # Stage 4: SDL3 + DXVK-Native (libSDL3.so, libse64_d3d11.so, libse64_dxgi.so)
   # ----------------------------------------------------------------------------
   echo "=== [4/8] Building SDL3 + DXVK-Native (ARM64 Vulkan, -O2 LSE + SE64 fused patches) ==="
-  DXVK_SRC=/opt/upstream/dxvk-android/android/app/jni/dxvk
-  SDL3_SRC=/opt/upstream/dxvk-android/android/app/jni/SDL3
+  DXVK_SRC="$UPSTREAM/dxvk-android/android/app/jni/dxvk"
+  SDL3_SRC="$UPSTREAM/dxvk-android/android/app/jni/SDL3"
   if [ ! -s "$WORK/dxvk-arm64/libse64_d3d11.so" ] || [ ! -s "$WORK/dxvk-arm64/SDL3/libSDL3.so" ]; then
     DXVK_PATCHED="$WORK/dxvk-src-patched"
     DXVK_CMAKE="$WORK/dxvk-cmake-d3d11"
@@ -284,7 +285,7 @@ if [ "$MODE" = "lazy" ] && { want_stage "lift" || want_stage "driver" || [ "$STA
   SE64_FP_SOURCE="$ENG/fp_softfloat.c" \
   SE64_FP_CFLAGS="-DSE_FP_NATIVE_FAST" \
   SE64_DRIVER_EXTRA_CFLAGS="-DSE64_POSTPREFIX_SWAP_DEFAULT=1 -DSE64_EPOCH_APPEND64=1 -I$DRV_STAGE" \
-  SE64_SDL_INCLUDE="/opt/upstream/dxvk-android/android/app/jni/SDL3/include" \
+  SE64_SDL_INCLUDE="$UPSTREAM/dxvk-android/android/app/jni/SDL3/include" \
   SE64_FFMPEG_ARM64="$WORK/ffmpeg-arm64/install" \
   SE64_DRIVER_OUT="$DRV_OUT" \
     run_lf_sh "$ENG/android/build-driver-libmain.sh"
@@ -758,7 +759,7 @@ PY
   SE64_FP_SOURCE="$ENG/fp_softfloat.c" \
   SE64_FP_CFLAGS="-DSE_FP_NATIVE_FAST" \
   SE64_DRIVER_EXTRA_CFLAGS="-DSE64_POSTPREFIX_SWAP_DEFAULT=1 -DSE64_EPOCH_APPEND64=1 -I$DRV_STAGE" \
-  SE64_SDL_INCLUDE="/opt/upstream/dxvk-android/android/app/jni/SDL3/include" \
+  SE64_SDL_INCLUDE="$UPSTREAM/dxvk-android/android/app/jni/SDL3/include" \
   SE64_FFMPEG_ARM64="$WORK/ffmpeg-arm64/install" \
   SE64_DRIVER_OUT="$DRV_OUT" \
     run_lf_sh "$ENG/android/build-driver-libmain.sh"
