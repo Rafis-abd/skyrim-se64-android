@@ -181,6 +181,19 @@ if [ "$MODE" = "expert" ]; then
     exit 2
   fi
 
+  # The prefix generator records the source-tree profile: a Data/ directory must exist
+  # next to SkyrimSE.exe (a real GOG install always has one; minimal BYOG bundles may
+  # ship the root files only). /gog is mounted read-only inside the container, so create
+  # it on the host here. The build never reads Data/ contents (game data is pushed to the
+  # device separately), so an empty directory satisfies the recorded profile.
+  if [ ! -d "$GOG_DIR/Data" ]; then
+    mkdir -p "$GOG_DIR/Data" || {
+      echo "ERROR: Could not create empty $GOG_DIR/Data next to SkyrimSE.exe." >&2
+      exit 2
+    }
+    echo "NOTE: Created empty Data/ next to SkyrimSE.exe (minimal BYOG bundle profile)."
+  fi
+
   echo "==> [Host] Verifying GOG SkyrimSE.exe (1.6.1179.0) SHA-256..."
   GOT_SHA="$(sha256_file "$EXE")"
   if [ "$GOT_SHA" != "$PINNED_EXE_SHA256" ]; then
