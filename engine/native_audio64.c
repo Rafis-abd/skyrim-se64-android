@@ -17,7 +17,7 @@
 #include <dlfcn.h>
 #include <time.h>
 #else
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #endif
 #ifdef __ANDROID__
 typedef struct{int resolved,failed;void*lib;
@@ -54,7 +54,7 @@ typedef struct{int resolved,failed;void*lib;
 struct SeAudioBackend64{pthread_mutex_t gate;uint64_t base,generation,token;uint32_t refs;
  int force_null,profile_null;int32_t sink;uint32_t running;SeAudioFormat64 format;
 #ifndef __ANDROID__
- SDL_AudioDeviceID device;SDL_AudioSpec spec;int subsystem_owned;
+ SDL_AudioDeviceID device;SDL_AudioStream *stream;SDL_AudioSpec spec;int samples;int subsystem_owned;
 #else
  AAudioStream*stream;uint64_t submitted,first_write_ns;
  SeAppLifecycleReader64 lifecycle;
@@ -347,7 +347,7 @@ static uint64_t aa_queued_bytes(SeAudioBackend64*p){uint64_t played=aa_played(p)
 #endif
 static void close_sink(SeAudioBackend64*p){
 #ifndef __ANDROID__
- if(p->sink==SE_AUDIO_SINK_PLATFORM&&p->device){SDL_CloseAudioDevice(p->device);p->device=0;memset(&p->spec,0,sizeof(p->spec));}
+ if(p->sink==SE_AUDIO_SINK_PLATFORM&&p->stream){SDL_DestroyAudioStream(p->stream);p->stream=NULL;p->device=0;p->samples=0;memset(&p->spec,0,sizeof(p->spec));}
 #else
  if(p->callback_mode){atomic_store(&p->want_running,0);aa_clear_to(p,atomic_load(&p->write_frame));}
  else if(p->sink==SE_AUDIO_SINK_PLATFORM&&p->stream)aa_drop(p);
@@ -413,14 +413,14 @@ int se_audio_device_count64(SeAudioBackend64*p,uint64_t h,int32_t*out){if(!p||!o
   * a single usable logical endpoint for XAudio2's device list. */
  if(!rc)*out=p->profile_null?0:p->force_null?-1:1;
 #else
- if(!rc)*out=p->profile_null?0:p->force_null?-1:SDL_GetNumAudioDevices(0);
+ if(!rc){int n=0;SDL_AudioDeviceID*d=SDL_GetAudioPlaybackDevices(&n);if(d)SDL_free(d);*out=p->profile_null?0:p->force_null?-1:n;}
 #endif
  pthread_mutex_unlock(&p->gate);return rc;}
 int se_audio_device_name64(SeAudioBackend64*p,uint64_t h,uint32_t i,char*out,uint32_t cap){if(!p||!out||!cap)return SE_AUDIO_ARGUMENT;pthread_mutex_lock(&p->gate);int rc=SE_AUDIO_HANDLE;if(valid(p,h)){
 #ifdef __ANDROID__
   rc=SE_AUDIO_UNSUPPORTED; /* no enumeration, so no name to report */
 #else
-  if(i>INT_MAX)rc=SE_AUDIO_ARGUMENT;else if(p->force_null||p->profile_null)rc=SE_AUDIO_UNSUPPORTED;else{const char*n=SDL_GetAudioDeviceName((int)i,0);rc=!n?SE_AUDIO_NATIVE:strlen(n)>=cap?SE_AUDIO_LIMIT:0;if(!rc)memcpy(out,n,strlen(n)+1);}
+  if(i>INT_MAX)rc=SE_AUDIO_ARGUMENT;else if(p->force_null||p->profile_null)rc=SE_AUDIO_UNSUPPORTED;else{int n=0;SDL_AudioDeviceID*d=SDL_GetAudioPlaybackDevices(&n);const char*nm=NULL;if(d&&(uint32_t)i<(uint32_t)n)nm=SDL_GetAudioDeviceName(d[i]);if(d)SDL_free(d);rc=!nm?SE_AUDIO_NATIVE:strlen(nm)>=cap?SE_AUDIO_LIMIT:0;if(!rc)memcpy(out,nm,strlen(nm)+1);}
 #endif
  }pthread_mutex_unlock(&p->gate);return rc;}
 int se_audio_open64(SeAudioBackend64*p,uint64_t h,const char*name,const SeAudioFormat64*f){
@@ -443,11 +443,11 @@ int se_audio_open64(SeAudioBackend64*p,uint64_t h,const char*name,const SeAudioF
  } /* explicit profile: no platform calls */
  else{
 #ifndef __ANDROID__
-  SDL_AudioSpec desired={0},have={0};desired.freq=(int)f->rate;desired.channels=(Uint8)f->channels;desired.format=AUDIO_F32LSB;desired.samples=512;
-  SDL_AudioDeviceID dev=SDL_OpenAudioDevice(name,0,&desired,&have,0);
-  if(!dev)rc=name?SE_AUDIO_NATIVE:0; /* only the default device falls back */
-  else if(have.freq!=desired.freq||have.channels!=desired.channels||have.format!=desired.format){SDL_CloseAudioDevice(dev);rc=name?SE_AUDIO_UNSUPPORTED:0;}
-  else{p->device=dev;p->spec=have;p->format=*f;p->sink=SE_AUDIO_SINK_PLATFORM;}
+  SDL_AudioSpec desired={0},have={0};desired.freq=(int)f->rate;desired.channels=(Uint8)f->channels;desired.format=AUDIO_F32LSB;
+  SDL_AudioDeviceID target=SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;if(name){int n=0;SDL_AudioDeviceID*d=SDL_GetAudioPlaybackDevices(&n);for(int i=0;i<n;i++){const char*nm=SDL_GetAudioDeviceName(d[i]);if(nm&&!strcmp(nm,name)){target=d[i];break;}}if(d)SDL_free(d);if(target==SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK)rc=SE_AUDIO_NATIVE;}if(!rc){SDL_GetAudioDeviceFormat(target,&have,NULL);SDL_AudioStream*st=SDL_OpenAudioDeviceStream(target,&have,NULL,NULL);
+  if(!st)rc=name?SE_AUDIO_NATIVE:0; /* only the default device falls back */
+  else if(have.freq!=desired.freq||have.channels!=desired.channels||have.format!=desired.format){SDL_DestroyAudioStream(st);rc=name?SE_AUDIO_UNSUPPORTED:0;}
+  else{int samples=512;SDL_GetAudioDeviceFormat(target,NULL,&samples);p->device=target;p->stream=st;p->spec=have;p->samples=samples>0?samples:512;p->format=*f;p->sink=SE_AUDIO_SINK_PLATFORM;}}
   if(!rc&&p->sink==SE_AUDIO_SINK_NONE){p->format=*f;p->sink=SE_AUDIO_SINK_NULL;}
 #else
   if(p->callback_mode){if(name||f->rate!=48000)rc=SE_AUDIO_UNSUPPORTED;else{p->format=*f;p->ring_limit=f->queue_limit_bytes/(f->channels*4);if(p->ring_limit>8192)p->ring_limit=8192;p->sink=SE_AUDIO_SINK_PLATFORM;}}
@@ -462,7 +462,7 @@ static int pause_sink(SeAudioBackend64*p,uint64_t h,int pause){
  if(!p)return SE_AUDIO_ARGUMENT;pthread_mutex_lock(&p->gate);int rc=valid(p,h)&&p->sink!=SE_AUDIO_SINK_NONE?0:SE_AUDIO_HANDLE;
  if(!rc){
 #ifndef __ANDROID__
-  if(p->sink==SE_AUDIO_SINK_PLATFORM){SDL_PauseAudioDevice(p->device,pause);SDL_AudioStatus expected=pause?SDL_AUDIO_PAUSED:SDL_AUDIO_PLAYING;if(SDL_GetAudioDeviceStatus(p->device)!=expected)rc=SE_AUDIO_NATIVE;}
+  if(p->sink==SE_AUDIO_SINK_PLATFORM){int ok=pause?SDL_PauseAudioStreamDevice(p->stream):SDL_ResumeAudioStreamDevice(p->stream);if(!ok||SDL_AudioDevicePaused(p->device)!=(pause?1:0))rc=SE_AUDIO_NATIVE;}
 #else
   if(p->callback_mode){atomic_store_explicit(&p->want_running,pause?0:1,memory_order_release);}
   else if(p->sink==SE_AUDIO_SINK_PLATFORM){
@@ -484,9 +484,9 @@ int se_audio_queue64(SeAudioBackend64*p,uint64_t h,const float*data,uint32_t fra
  else{
 #ifndef __ANDROID__
   if(p->sink==SE_AUDIO_SINK_PLATFORM){
-   uint64_t bytes=(uint64_t)frames*p->format.channels*4;uint32_t queued=SDL_GetQueuedAudioSize(p->device);
+   uint64_t bytes=(uint64_t)frames*p->format.channels*4;uint32_t queued=(uint32_t)SDL_GetAudioStreamQueued(p->stream);
    if(bytes>UINT32_MAX||bytes>p->format.queue_limit_bytes||queued>p->format.queue_limit_bytes-bytes)rc=SE_AUDIO_LIMIT;
-   else if(SDL_QueueAudio(p->device,data,(Uint32)bytes))rc=SE_AUDIO_NATIVE;
+   else if(!SDL_PutAudioStreamData(p->stream,data,(int)bytes))rc=SE_AUDIO_NATIVE;
   }
 #else
   if(p->callback_mode)rc=aa_callback_queue(p,data,frames);
@@ -509,7 +509,7 @@ int se_audio_queue64(SeAudioBackend64*p,uint64_t h,const float*data,uint32_t fra
 int se_audio_clear64(SeAudioBackend64*p,uint64_t h){if(!p)return SE_AUDIO_ARGUMENT;pthread_mutex_lock(&p->gate);int rc=valid(p,h)&&p->sink!=SE_AUDIO_SINK_NONE?0:SE_AUDIO_HANDLE;
  if(!rc){
 #ifndef __ANDROID__
-  if(p->sink==SE_AUDIO_SINK_PLATFORM)SDL_ClearQueuedAudio(p->device);
+  if(p->sink==SE_AUDIO_SINK_PLATFORM)SDL_ClearAudioStream(p->stream);
 #else
   if(p->callback_mode)aa_clear_to(p,atomic_load_explicit(&p->write_frame,memory_order_acquire));
   else if(p->sink==SE_AUDIO_SINK_PLATFORM){
@@ -529,7 +529,7 @@ int se_audio_state64(SeAudioBackend64*p,uint64_t h,SeAudioState64*out){if(!p||!o
  if(!rc){
   uint32_t open=p->sink!=SE_AUDIO_SINK_NONE,run=0,queued=0,buffer=0;
 #ifndef __ANDROID__
-  if(p->sink==SE_AUDIO_SINK_PLATFORM){run=SDL_GetAudioDeviceStatus(p->device)==SDL_AUDIO_PLAYING;queued=SDL_GetQueuedAudioSize(p->device);buffer=p->spec.samples;}
+  if(p->sink==SE_AUDIO_SINK_PLATFORM){run=!SDL_AudioDevicePaused(p->device);queued=(uint32_t)SDL_GetAudioStreamQueued(p->stream);buffer=p->samples;}
 #else
   if(p->callback_mode&&p->sink==SE_AUDIO_SINK_PLATFORM){run=p->running;uint64_t r=atomic_load_explicit(&p->read_frame,memory_order_acquire),w=atomic_load_explicit(&p->write_frame,memory_order_acquire);uint32_t lifecycle=0;int active=se_app_lifecycle_read64(&p->lifecycle,&lifecycle)==0&&se_app_lifecycle_active_word64(lifecycle);queued=active?(uint32_t)((w-r)*p->format.channels*4):0;buffer=p->ring_limit;}
   else if(p->sink==SE_AUDIO_SINK_PLATFORM){aaudio_stream_state_t st=p->aa.get_state(p->stream);run=p->running&&(st==AAUDIO_STREAM_STATE_STARTED||st==AAUDIO_STREAM_STATE_STARTING);queued=(uint32_t)aa_queued_bytes(p);buffer=(uint32_t)(p->aa.get_buffer_frames(p->stream)&INT32_MAX);}

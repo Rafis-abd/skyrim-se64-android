@@ -1,5 +1,5 @@
 #include "native_window_sdl.h"
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -18,7 +18,7 @@ int se_native_sdl_frame(int width,int height,SeWindowFrame64*out){
  int vulkan=getenv("SE64_NATIVE_VULKAN_WINDOW")!=NULL;
  if(!surface_window){
   if(SDL_InitSubSystem(SDL_INIT_VIDEO))goto fail;
-  surface_window=SDL_CreateWindow("SE64 native platform surface",32,32,width,height,SDL_WINDOW_SHOWN|SDL_WINDOW_BORDERLESS|(vulkan?SDL_WINDOW_VULKAN:0));
+  surface_window=SDL_CreateWindow("SE64 native platform surface",width,height,SDL_WINDOW_SHOWN|SDL_WINDOW_BORDERLESS|(vulkan?SDL_WINDOW_VULKAN:0));
   if(!surface_window)goto fail;atexit(close_surface);
  }else SDL_SetWindowSize(surface_window,width,height);
  int actual_width,actual_height,top,left,bottom,right;SDL_GetWindowSize(surface_window,&actual_width,&actual_height);
@@ -31,7 +31,7 @@ int se_native_sdl_frame(int width,int height,SeWindowFrame64*out){
  if(getenv("SE64_CAPTURE_PLATFORM_SURFACE")){
   if(surface&&SDL_SaveBMP(surface,"native-platform-surface.bmp"))fprintf(stderr,"native_surface_capture_failed %s\n",SDL_GetError());
   FILE*f=fopen("native-platform-surface.json","w");if(f){
-   fprintf(f,"{\"backend\":\"SDL2\",\"driver\":\"%s\",\"window_id\":%u,\"width\":%d,\"height\":%d,\"left\":%d,\"top\":%d,\"right\":%d,\"bottom\":%d,\"borderless_platform_profile\":true,\"platform_geometry_capture_only\":true,\"game_rendering_verified\":false}\n",SDL_GetCurrentVideoDriver(),SDL_GetWindowID(surface_window),actual_width,actual_height,left,top,right,bottom);fclose(f);
+   fprintf(f,"{\"backend\":\"SDL3\",\"driver\":\"%s\",\"window_id\":%u,\"width\":%d,\"height\":%d,\"left\":%d,\"top\":%d,\"right\":%d,\"bottom\":%d,\"borderless_platform_profile\":true,\"platform_geometry_capture_only\":true,\"game_rendering_verified\":false}\n",SDL_GetCurrentVideoDriver(),SDL_GetWindowID(surface_window),actual_width,actual_height,left,top,right,bottom);fclose(f);
   }
  }
  *out=(SeWindowFrame64){surface_window,left,top,right,bottom};return 1;
@@ -43,16 +43,16 @@ int se_native_sdl_bind_window(const char*title,int x,int y,int width,int height,
  SDL_SetWindowTitle(surface_window,title);SDL_SetWindowPosition(surface_window,x,y);
  /* Opt-in declared host profile: pointer parked at the desktop's last pixel,
   * outside the bound window, before any show (no synthetic enter/motion). */
- if(getenv("SE64_HOST_POINTER_OUTSIDE")){SDL_Rect d;if(SDL_GetDisplayBounds(0,&d))return 0;int px=d.x+d.w-1,py=d.y+d.h-1;if(px<x+width&&py<y+height)return 0;
-  SDL_WarpMouseGlobal(px,py);SDL_PumpEvents();SDL_FlushEvents(SDL_MOUSEMOTION,SDL_MOUSEWHEEL);fprintf(stderr,"native_pointer_outside x=%d y=%d\n",px,py);}
+ if(getenv("SE64_HOST_POINTER_OUTSIDE")){SDL_Rect d;if(SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(),&d))return 0;int px=d.x+d.w-1,py=d.y+d.h-1;if(px<x+width&&py<y+height)return 0;
+  SDL_WarpMouseGlobal((float)px,(float)py);SDL_PumpEvents();SDL_FlushEvents(SDL_EVENT_MOUSE_MOTION,SDL_EVENT_MOUSE_WHEEL);fprintf(stderr,"native_pointer_outside x=%d y=%d\n",px,py);}
  if(visible)SDL_ShowWindow(surface_window);else SDL_HideWindow(surface_window);SDL_PumpEvents();
  if(strcmp(SDL_GetWindowTitle(surface_window),title))return 0;
- Uint32 flags=SDL_GetWindowFlags(surface_window);if(visible?!(flags&SDL_WINDOW_SHOWN):!(flags&SDL_WINDOW_HIDDEN))return 0;
+ SDL_WindowFlags flags=SDL_GetWindowFlags(surface_window);if(visible?!(flags&SDL_WINDOW_SHOWN):!(flags&SDL_WINDOW_HIDDEN))return 0;
  *out=surface_window;return 1;
 }
 
 int se_native_sdl_visibility(void*window,int*out){
- if(!surface_window||window!=surface_window||!out)return 0;Uint32 flags=SDL_GetWindowFlags(surface_window);if(!(flags&(SDL_WINDOW_SHOWN|SDL_WINDOW_HIDDEN)))return 0;*out=!!(flags&SDL_WINDOW_SHOWN);return 1;
+ if(!surface_window||window!=surface_window||!out)return 0;SDL_WindowFlags flags=SDL_GetWindowFlags(surface_window);if(!(flags&(SDL_WINDOW_SHOWN|SDL_WINDOW_HIDDEN)))return 0;*out=!!(flags&SDL_WINDOW_SHOWN);return 1;
 }
 static void capture_visible_root(void){
  if(!getenv("SE64_CAPTURE_PLATFORM_ROOT"))return;SDL_Delay(20);
@@ -77,10 +77,11 @@ int se_native_sdl_foreground(void*window){
 }
 
 int se_native_sdl_cursor_state(void*window,int*out){
- if(!surface_window||window!=surface_window||!out)return 0;int state=SDL_ShowCursor(SDL_QUERY);if(state<0)return 0;*out=state!=0;return 1;
+ if(!surface_window||window!=surface_window||!out)return 0;*out=SDL_CursorVisible()?1:0;return 1;
 }
 int se_native_sdl_cursor_visible(void*window,int visible){
- if(!surface_window||window!=surface_window||(visible!=0&&visible!=1)||SDL_ShowCursor(visible?SDL_ENABLE:SDL_DISABLE)<0)return 0;
+ if(!surface_window||window!=surface_window||(visible!=0&&visible!=1))return 0;
+ if(visible?!SDL_ShowCursor():!SDL_HideCursor())return 0;
  int actual;return se_native_sdl_cursor_state(window,&actual)&&actual==visible;
 }
 int se_native_sdl_client_size(void*window,int*width,int*height){
@@ -95,11 +96,11 @@ int se_native_sdl_pending_input(int*out){
   * touch, gesture and drop. Window, keymap, clipboard, device add/remove,
   * audio and render events are not window-queue messages here. */
  if(!surface_window||!out)return 0;
- static const Uint32 ranges[][2]={{SDL_QUIT,SDL_QUIT},{SDL_KEYDOWN,SDL_TEXTINPUT},{SDL_MOUSEMOTION,SDL_MOUSEWHEEL},{SDL_JOYAXISMOTION,SDL_JOYBUTTONUP},
-  {SDL_CONTROLLERAXISMOTION,SDL_CONTROLLERBUTTONUP},{SDL_FINGERDOWN,SDL_FINGERMOTION},{SDL_DOLLARGESTURE,SDL_MULTIGESTURE},{SDL_DROPFILE,SDL_DROPCOMPLETE}};
+ static const Uint32 ranges[][2]={{SDL_EVENT_QUIT,SDL_EVENT_QUIT},{SDL_EVENT_KEY_DOWN,SDL_EVENT_TEXT_INPUT},{SDL_EVENT_MOUSE_MOTION,SDL_EVENT_MOUSE_WHEEL},{SDL_EVENT_JOYSTICK_AXIS_MOTION,SDL_EVENT_JOYSTICK_BUTTON_UP},
+  {SDL_EVENT_GAMEPAD_AXIS_MOTION,SDL_EVENT_GAMEPAD_BUTTON_UP},{SDL_EVENT_FINGER_DOWN,SDL_EVENT_FINGER_MOTION},{SDL_EVENT_DROP_FILE,SDL_EVENT_DROP_COMPLETE},{SDL_EVENT_CLIPBOARD_UPDATE,SDL_EVENT_CLIPBOARD_UPDATE}};
  int total=0;for(unsigned i=0;i<sizeof ranges/sizeof*ranges;++i){int n=SDL_PeepEvents(NULL,0,SDL_PEEKEVENT,ranges[i][0],ranges[i][1]);if(n<0)return 0;total+=n;}
  if(total){SDL_Event e[16];int n=SDL_PeepEvents(e,16,SDL_PEEKEVENT,SDL_FIRSTEVENT,SDL_LASTEVENT);fprintf(stderr,"native_queued_events n=%d:",n);
-  for(int i=0;i<n;++i){fprintf(stderr," 0x%x",e[i].type);if(e[i].type==SDL_MOUSEMOTION)fprintf(stderr,"(%d,%d,rel%d,%d)",e[i].motion.x,e[i].motion.y,e[i].motion.xrel,e[i].motion.yrel);if(e[i].type==SDL_KEYDOWN||e[i].type==SDL_KEYUP)fprintf(stderr,"(k%d)",(int)e[i].key.keysym.scancode);}fputc('\n',stderr);}
+  for(int i=0;i<n;++i){fprintf(stderr," 0x%x",e[i].type);if(e[i].type==SDL_EVENT_MOUSE_MOTION)fprintf(stderr,"(%d,%d,rel%d,%d)",(int)e[i].motion.x,(int)e[i].motion.y,(int)e[i].motion.xrel,(int)e[i].motion.yrel);if(e[i].type==SDL_EVENT_KEY_DOWN||e[i].type==SDL_EVENT_KEY_UP)fprintf(stderr,"(k%d)",(int)e[i].key.scancode);}fputc('\n',stderr);}
  *out=total;return 1;
 }
 int se_native_sdl_cursor_position(int*x,int*y){
@@ -201,9 +202,9 @@ static int player_pump(SeNativeSdlEventSink sink,void*context){
  uint32_t epoch;int focused;if(se_player_focus_snapshot64(player_shared,&epoch,&focused)<0)return -1;int count=0;
  if(epoch!=player_epoch){
   /* Even loss+gain between two polls invalidates the previous acquisition. */
-  SDL_Event e={0};e.type=SDL_WINDOWEVENT;e.window.event=SDL_WINDOWEVENT_FOCUS_LOST;
+  SDL_Event e={0};e.type=SDL_EVENT_WINDOW_FOCUS_LOST;
   memset(player_keys,0,sizeof player_keys);player_mods=0;player_mouse=0;if(!sink(&e,context))return -1;++count;
-  if(focused){e.window.event=SDL_WINDOWEVENT_FOCUS_GAINED;if(!sink(&e,context))return -1;++count;}
+  if(focused){e.type=SDL_EVENT_WINDOW_FOCUS_GAINED;if(!sink(&e,context))return -1;++count;}
   player_epoch=epoch;
  }
  for(unsigned i=0;i<SE_PLAYER_CAP64;++i){SePlayerEvent64 v;int rc=se_player_peek64(player_shared,&v);if(rc<0)return -1;if(!rc)break;
@@ -212,7 +213,7 @@ static int player_pump(SeNativeSdlEventSink sink,void*context){
   if((int32_t)(v.epoch-epoch)>0)break;
   if(focused&&v.epoch==epoch){SDL_Event e;if(!se_player_to_sdl64(&v,&e)||!sink(&e,context))return -1;
    if(v.kind==SE_PLAYER_KEY64){player_keys[v.code]=(uint8_t)v.a;player_mods=(unsigned)v.b;}
-   if(v.kind==SE_PLAYER_BUTTON64){uint32_t mask=SDL_BUTTON(v.code);if(v.a)player_mouse|=mask;else player_mouse&=~mask;}++count;
+   if(v.kind==SE_PLAYER_BUTTON64){uint32_t mask=SDL_BUTTON_MASK(v.code);if(v.a)player_mouse|=mask;else player_mouse&=~mask;}++count;
   }
   se_player_consume64(player_shared);
  }return count;
@@ -230,11 +231,11 @@ int se_native_sdl_vk_down(unsigned vk){
  else if(vk>=0x70&&vk<=0x7b)s=(SDL_Scancode)(SDL_SCANCODE_F1+(vk-0x70));
  else if(vk>=0x61&&vk<=0x69)s=(SDL_Scancode)(SDL_SCANCODE_KP_1+(vk-0x61));
  else switch(vk){
-  case 0x01:case 0x02:case 0x04:case 0x05:case 0x06:{unsigned button=vk==1?SDL_BUTTON_LEFT:vk==2?SDL_BUTTON_RIGHT:vk==4?SDL_BUTTON_MIDDLE:vk==5?SDL_BUTTON_X1:SDL_BUTTON_X2;uint32_t buttons=player_shared?player_mouse:SDL_GetMouseState(NULL,NULL);return !!(buttons&SDL_BUTTON(button));}
+  case 0x01:case 0x02:case 0x04:case 0x05:case 0x06:{unsigned button=vk==1?SDL_BUTTON_LEFT:vk==2?SDL_BUTTON_RIGHT:vk==4?SDL_BUTTON_MIDDLE:vk==5?SDL_BUTTON_X1:SDL_BUTTON_X2;uint32_t buttons=player_shared?player_mouse:SDL_GetMouseState(NULL,NULL);return !!(buttons&SDL_BUTTON_MASK(button));}
   case 0x08:s=SDL_SCANCODE_BACKSPACE;break;case 0x09:s=SDL_SCANCODE_TAB;break;case 0x0d:s=SDL_SCANCODE_RETURN;break;
-  case 0x10:{if(player_shared)return player_keys[SDL_SCANCODE_LSHIFT]||player_keys[SDL_SCANCODE_RSHIFT];int n=0;const Uint8*k=SDL_GetKeyboardState(&n);return k&&n>SDL_SCANCODE_RSHIFT?(k[SDL_SCANCODE_LSHIFT]||k[SDL_SCANCODE_RSHIFT]):0;}
-  case 0x11:{if(player_shared)return player_keys[SDL_SCANCODE_LCTRL]||player_keys[SDL_SCANCODE_RCTRL];int n=0;const Uint8*k=SDL_GetKeyboardState(&n);return k&&n>SDL_SCANCODE_RCTRL?(k[SDL_SCANCODE_LCTRL]||k[SDL_SCANCODE_RCTRL]):0;}
-  case 0x12:{if(player_shared)return player_keys[SDL_SCANCODE_LALT]||player_keys[SDL_SCANCODE_RALT];int n=0;const Uint8*k=SDL_GetKeyboardState(&n);return k&&n>SDL_SCANCODE_RALT?(k[SDL_SCANCODE_LALT]||k[SDL_SCANCODE_RALT]):0;}
+  case 0x10:{if(player_shared)return player_keys[SDL_SCANCODE_LSHIFT]||player_keys[SDL_SCANCODE_RSHIFT];int n=0;const bool*k=SDL_GetKeyboardState(&n);return k&&n>SDL_SCANCODE_RSHIFT?(k[SDL_SCANCODE_LSHIFT]||k[SDL_SCANCODE_RSHIFT]):0;}
+  case 0x11:{if(player_shared)return player_keys[SDL_SCANCODE_LCTRL]||player_keys[SDL_SCANCODE_RCTRL];int n=0;const bool*k=SDL_GetKeyboardState(&n);return k&&n>SDL_SCANCODE_RCTRL?(k[SDL_SCANCODE_LCTRL]||k[SDL_SCANCODE_RCTRL]):0;}
+  case 0x12:{if(player_shared)return player_keys[SDL_SCANCODE_LALT]||player_keys[SDL_SCANCODE_RALT];int n=0;const bool*k=SDL_GetKeyboardState(&n);return k&&n>SDL_SCANCODE_RALT?(k[SDL_SCANCODE_LALT]||k[SDL_SCANCODE_RALT]):0;}
   case 0x1b:s=SDL_SCANCODE_ESCAPE;break;case 0x20:s=SDL_SCANCODE_SPACE;break;
   case 0x25:s=SDL_SCANCODE_LEFT;break;case 0x26:s=SDL_SCANCODE_UP;break;case 0x27:s=SDL_SCANCODE_RIGHT;break;case 0x28:s=SDL_SCANCODE_DOWN;break;
   case 0xa0:s=SDL_SCANCODE_LSHIFT;break;case 0xa1:s=SDL_SCANCODE_RSHIFT;break;case 0xa2:s=SDL_SCANCODE_LCTRL;break;case 0xa3:s=SDL_SCANCODE_RCTRL;break;
@@ -245,13 +246,13 @@ int se_native_sdl_vk_down(unsigned vk){
   default:return -1;
  }
  if(player_shared)return !!player_keys[s];
- int n=0;const Uint8*k=SDL_GetKeyboardState(&n);return k&&(int)s<n?!!k[s]:0;
+ int n=0;const bool*k=SDL_GetKeyboardState(&n);return k&&(int)s<n?!!k[s]:0;
 }
 /* Test-only scripted input: queue a keyboard event exactly as a real SDL key press would arrive. */
 int se_native_sdl_inject_key(int scancode,int down){
  if(scancode<=0||scancode>=SDL_NUM_SCANCODES)return 0;
- SDL_Event e;memset(&e,0,sizeof e);e.type=down?SDL_KEYDOWN:SDL_KEYUP;e.key.state=down?SDL_PRESSED:SDL_RELEASED;e.key.keysym.scancode=(SDL_Scancode)scancode;
- e.key.keysym.sym=SDL_GetKeyFromScancode((SDL_Scancode)scancode);e.key.timestamp=SDL_GetTicks();return SDL_PushEvent(&e)==1;
+ SDL_Event e;memset(&e,0,sizeof e);e.type=down?SDL_EVENT_KEY_DOWN:SDL_EVENT_KEY_UP;e.key.down=down?true:false;e.key.scancode=(SDL_Scancode)scancode;
+ e.key.key=SDL_GetKeyFromScancode((SDL_Scancode)scancode,KMOD_NONE,false);e.key.timestamp=SDL_GetTicks();return SDL_PushEvent(&e)==1;
 }
 /* Lock-key toggle state for GetKeyState's low bit: 1/0, -1 when not a lock key. */
 int se_native_sdl_vk_toggled(unsigned vk){
