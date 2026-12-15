@@ -3457,10 +3457,7 @@ def main(argv=None):
 # Pinned GOG 1.6.1179.0 SHA-256 specs for --engfixes (zero private PE bytes in git).
 # Each entry maps target entry VA -> (kernel_c_name, ((va, length, sha256_hex), ...)).
 ENGFIXES_SPECS = {
-    0x140cfaea0: (
-        'se64_ef_job_find_best64',
-        ((0x140cfaea0, 93, 'ac910b88b3ea3858bb5112e8cbc47440429644f4e5afc72318b737a727fcbf67'),),
-    ),
+    # 0x140cfaea0 moved to MNFIX_MAIN_SPECS (Wave 16, se64_mf_job_find_best64).
     0x1402ff1a0: (
         'se64_ef_nitransform_mul64',
         ((0x1402ff1a0, 793, '60fdd03625921316d4fed583348c624a709937dfc8a96fa69b60cbc1a046745b'),),
@@ -3475,17 +3472,8 @@ ENGFIXES_SPECS = {
             (0x1419a3920, 1024, '12f3e0576d447eb37b36d82ba0c1c5481b8f0d12fdc70347ce4a076b229d4c86'),
         ),
     ),
-    0x140e2ac80: (
-        'se64_ef_frustum_sphere_vis64',
-        (
-            (0x140e2ac80, 198, 'ff7302a5d228eb90985ecf4ea7c4700ebf3635d9822f05876e7ac077235f5de1'),
-            (0x141ad4250, 4,   '6d58692645c9d1cfaf13541cbd258f86193ef63c2f1d38f6bbca9617372d7bd6'),
-        ),
-    ),
-    0x1414abfb0: (
-        'se64_ef_xform_to_shader_mat4_64',
-        ((0x1414abfb0, 190, 'f6240ba42b0ba625b29f081b06a7b7a91e6f7a366e14c3472c67b946ff967251'),),
-    ),
+    # 0x140e2ac80 moved to MNFIX_MAIN_SPECS (Wave 17, se64_mf_frustum_sphere_vis64).
+    # 0x1414abfb0 moved to MNFIX_MAIN_SPECS (Wave 15, se64_mf_world_mat4_64).
     0x140e0b530: (
         'se64_ef_aabb_frustum_vis64',
         ((0x140e0b530, 394, 'e478b6219383038e91bbbc13bbc7dffbe29b7831b61a78a45ebedcd60bfbf0ee'),),
@@ -3501,13 +3489,7 @@ ENGFIXES_SPECS = {
         'se64_ef_nibound_update64',
         ((0x140d39ef0, 216, '570b7e41fa4daecd69592a60d793dbc489def996e0ec7f6839847d0835c24242'),),
     ),
-    0x140d41930: (
-        'se64_ef_cull_process64',
-        (
-            (0x140d41930, 273, '671d5872640145f9d2189cbed7f8337e13bf97b5d7e6623a7711665bf8e482df'),
-            (0x141ad4250, 4,   '6d58692645c9d1cfaf13541cbd258f86193ef63c2f1d38f6bbca9617372d7bd6'),
-        ),
-    ),
+    # 0x140d41930 moved to MNFIX_MAIN_SPECS (Waves 15/16/61, se64_mf_cull_process_w61_64).
     0x140bd67d0: (
         'se64_ef_local_to_model_pose64',
         (
