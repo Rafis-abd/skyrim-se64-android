@@ -57,7 +57,7 @@ void se64_present_ahb_foreground(void* anative_window);
  * and puts the driver back on frame-shm. */
 void se64_present_ahb_window_update(void* anative_window);
 
-/* Kept from present1/present2 (SDL_WINDOWEVENT_SIZE_CHANGED hook): same
+/* Kept from present1/present2 (SDL_EVENT_WINDOW_SIZE_CHANGED hook): same
  * window, new size - the next FRAME recomputes the letterbox. */
 void se64_present_ahb_window_changed(void* anative_window);
 

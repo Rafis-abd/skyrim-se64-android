@@ -1,6 +1,6 @@
 #ifndef SE64_DIK_MAP64_H
 #define SE64_DIK_MAP64_H
-#include <SDL.h>
+#include <SDL3/SDL.h>
 /* Set 1 DirectInput scan codes for the SDL physical-key positions exercised
  * by the engine. Unknown/non-keyboard SDL scancodes map to zero. */
 static inline uint32_t dinput_dik_of(int s){

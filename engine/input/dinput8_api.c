@@ -8,14 +8,14 @@
 #include <stdlib.h>
 #include <pthread.h>
 #include <time.h>
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include "dik_map64.h"
 #include "../player_input_sdl64.h"
 #include "../native_window_sdl.h"
 enum{device_capacity=8,device_slots=32};
 typedef struct{uint32_t offset,data,time,sequence;uint64_t app_data;}SeKeyEvent;
 typedef struct{uint32_t refs,cooperation,format_ready,capacity,kind,acquired,head,count,lost,input_lost;uint64_t window,event_handle;SeKeyEvent*events;uint8_t keys[256];int32_t mouse_x,mouse_y,mouse_z;uint8_t mouse_buttons[8];}SeInputDevice;
-struct SeDInput8{pthread_mutex_t gate;SeDInput8KeyObserver key_observer;SDL_threadID event_thread;uint32_t sequence,event_time;int focus_ready,focused,pump_failed;SeDInput8FocusOperation focus_operation;void*focus_context;SeDInput8ClockOperation clock_operation;void*clock_context;uint64_t base,instance,window;void*native_window;uint32_t refs;unsigned events_owned,controllers_owned,controller_requested;SeDInput8EventOperation event_operation;void*event_context;SeInputDevice devices[device_capacity];SDL_GameController*controllers[4];int32_t controller_instance[4];uint32_t controller_packet[4];uint8_t controller_last[4][12],controller_last_valid[4];uint32_t touch_profile,touch_width,touch_height,touch_fingers;int32_t touch_x,touch_y;unsigned focus_trace;};
+struct SeDInput8{pthread_mutex_t gate;SeDInput8KeyObserver key_observer;SDL_threadID event_thread;uint32_t sequence,event_time;int focus_ready,focused,pump_failed;SeDInput8FocusOperation focus_operation;void*focus_context;SeDInput8ClockOperation clock_operation;void*clock_context;uint64_t base,instance,window;void*native_window;uint32_t refs;unsigned events_owned,controllers_owned,controller_requested;SeDInput8EventOperation event_operation;void*event_context;SeInputDevice devices[device_capacity];SDL_Gamepad*controllers[4];int32_t controller_instance[4];uint32_t controller_packet[4];uint8_t controller_last[4][12],controller_last_valid[4];uint32_t touch_profile,touch_width,touch_height,touch_fingers;int32_t touch_x,touch_y;unsigned focus_trace;};
 static const uint8_t iid_di8a[16]={0x30,0x80,0x79,0xbf,0x3a,0x48,0xa2,0x4d,0xaa,0x99,0x5d,0x64,0xed,0x36,0x97,0x00};
 static const uint8_t iid_unknown[16]={0,0,0,0,0,0,0,0,0xc0,0,0,0,0,0,0,0x46};
 static const uint8_t guid_keyboard[16]={0x61,0x2b,0x1d,0x6f,0xa0,0xd5,0xcf,0x11,0xbf,0xc7,0x44,0x45,0x53,0x54,0,0};
@@ -34,26 +34,26 @@ int se_dinput8_set_event_provider(SeDInput8*p,SeDInput8EventOperation operation,
 static int has_devices(const SeDInput8*p){for(unsigned i=0;i<device_capacity;++i)if(p->devices[i].refs)return 1;return 0;}
 static void close_context(SeDInput8*p){if(p->events_owned){p->events_owned=0;SDL_QuitSubSystem(SDL_INIT_EVENTS);}}
 int se_dinput8_bind_window(SeDInput8*p,uint64_t handle,void*native_window){if(!p||!handle||!native_window)return 0;if(p->window)return p->window==handle&&p->native_window==native_window;p->window=handle;p->native_window=native_window;p->event_thread=SDL_ThreadID();return 1;}
-void se_dinput8_delete(SeDInput8*p){if(p){for(unsigned i=0;i<device_capacity;++i)free(p->devices[i].events);for(unsigned i=0;i<4;++i)if(p->controllers[i])SDL_GameControllerClose(p->controllers[i]);close_context(p);if(p->controllers_owned)SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);pthread_mutex_destroy(&p->gate);free(p);}}
+void se_dinput8_delete(SeDInput8*p){if(p){for(unsigned i=0;i<device_capacity;++i)free(p->devices[i].events);for(unsigned i=0;i<4;++i)if(p->controllers[i])SDL_CloseGamepad(p->controllers[i]);close_context(p);if(p->controllers_owned)SDL_QuitSubSystem(SDL_INIT_GAMEPAD);pthread_mutex_destroy(&p->gate);free(p);}}
 static int controller_count_locked(void*raw){
  SeDInput8*p=raw;if(!p)return -1;
 #if defined(__ANDROID__)
  return 0; /* headless driver child: no JVM, SDL joystick init needs JNI (crashes in SDL_AndroidGetInternalStoragePath); pads arrive via the APK shared-memory XInput bridge */
 #endif
  if(SDL_ThreadID()!=p->event_thread){int count=0;for(unsigned i=0;i<4;++i)count+=p->controllers[i]!=NULL;return count;}
- if(!p->controllers_owned){if(SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER))return -1;p->controllers_owned=1;}
- for(unsigned k=0;k<4;++k)if(p->controllers[k]&&!SDL_GameControllerGetAttached(p->controllers[k])){SDL_GameControllerClose(p->controllers[k]);p->controllers[k]=NULL;p->controller_last_valid[k]=0;}
+ if(!p->controllers_owned){if(SDL_InitSubSystem(SDL_INIT_GAMEPAD))return -1;p->controllers_owned=1;}
+ for(unsigned k=0;k<4;++k)if(p->controllers[k]&&!SDL_GamepadConnected(p->controllers[k])){SDL_CloseGamepad(p->controllers[k]);p->controllers[k]=NULL;p->controller_last_valid[k]=0;}
  {
-  for(int i=0;i<SDL_NumJoysticks();++i){if(!SDL_IsGameController(i))continue;SDL_JoystickID id=SDL_JoystickGetDeviceInstanceID(i);int known=0;for(unsigned k=0;k<4;++k)if(p->controllers[k]&&p->controller_instance[k]==id)known=1;if(known)continue;SDL_GameController*g=SDL_GameControllerOpen(i);if(!g)continue;int slot=-1;for(unsigned k=0;k<4;++k)if(!p->controllers[k]){slot=(int)k;break;}if(slot<0){SDL_GameControllerClose(g);break;}p->controllers[slot]=g;p->controller_instance[slot]=SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g));}}
+  {int jn=0;SDL_JoystickID*jids=SDL_GetJoysticks(&jn);if(jids)for(int i=0;i<jn;++i){SDL_JoystickID id=jids[i];if(!SDL_IsGamepad(id))continue;int known=0;for(unsigned k=0;k<4;++k)if(p->controllers[k]&&p->controller_instance[k]==id)known=1;if(known)continue;SDL_Gamepad*g=SDL_OpenGamepad(id);if(!g)continue;int slot=-1;for(unsigned k=0;k<4;++k)if(!p->controllers[k]){slot=(int)k;break;}if(slot<0){SDL_CloseGamepad(g);break;}p->controllers[slot]=g;p->controller_instance[slot]=SDL_GetJoystickID(SDL_GetGamepadJoystick(g));}if(jids)SDL_free(jids);}}
  int n=0;for(unsigned i=0;i<4;++i)n+=p->controllers[i]!=NULL;return n;
 }
-static int controller_slot(SeDInput8*p,uint32_t user){if(!p||user>=4)return -1;if(se_dinput8_controller_count(p)<0)return -1;return p->controllers[user]?((SDL_GameControllerGetAttached(p->controllers[user]))?1:0):0;}
-static uint16_t controller_buttons(SDL_GameController*g){static const struct{SDL_GameControllerButton s;uint16_t x;}map[]={{SDL_CONTROLLER_BUTTON_A,0x1000},{SDL_CONTROLLER_BUTTON_B,0x2000},{SDL_CONTROLLER_BUTTON_X,0x4000},{SDL_CONTROLLER_BUTTON_Y,0x8000},{SDL_CONTROLLER_BUTTON_BACK,0x0020},{SDL_CONTROLLER_BUTTON_START,0x0010},{SDL_CONTROLLER_BUTTON_LEFTSTICK,0x0040},{SDL_CONTROLLER_BUTTON_RIGHTSTICK,0x0080},{SDL_CONTROLLER_BUTTON_LEFTSHOULDER,0x0100},{SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,0x0200},{SDL_CONTROLLER_BUTTON_DPAD_UP,0x0001},{SDL_CONTROLLER_BUTTON_DPAD_DOWN,0x0002},{SDL_CONTROLLER_BUTTON_DPAD_LEFT,0x0004},{SDL_CONTROLLER_BUTTON_DPAD_RIGHT,0x0008}};uint16_t b=0;for(unsigned i=0;i<sizeof map/sizeof*map;++i)if(SDL_GameControllerGetButton(g,map[i].s))b|=map[i].x;return b;}
+static int controller_slot(SeDInput8*p,uint32_t user){if(!p||user>=4)return -1;if(se_dinput8_controller_count(p)<0)return -1;return p->controllers[user]?((SDL_GamepadConnected(p->controllers[user]))?1:0):0;}
+static uint16_t controller_buttons(SDL_Gamepad*g){static const struct{SDL_GamepadButton s;uint16_t x;}map[]={{SDL_GAMEPAD_BUTTON_SOUTH,0x1000},{SDL_GAMEPAD_BUTTON_EAST,0x2000},{SDL_GAMEPAD_BUTTON_WEST,0x4000},{SDL_GAMEPAD_BUTTON_NORTH,0x8000},{SDL_GAMEPAD_BUTTON_BACK,0x0020},{SDL_GAMEPAD_BUTTON_START,0x0010},{SDL_GAMEPAD_BUTTON_LEFT_STICK,0x0040},{SDL_GAMEPAD_BUTTON_RIGHT_STICK,0x0080},{SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,0x0100},{SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,0x0200},{SDL_GAMEPAD_BUTTON_DPAD_UP,0x0001},{SDL_GAMEPAD_BUTTON_DPAD_DOWN,0x0002},{SDL_GAMEPAD_BUTTON_DPAD_LEFT,0x0004},{SDL_GAMEPAD_BUTTON_DPAD_RIGHT,0x0008}};uint16_t b=0;for(unsigned i=0;i<sizeof map/sizeof*map;++i)if(SDL_GetGamepadButton(g,map[i].s))b|=map[i].x;return b;}
 static int16_t controller_invert_axis(Sint16 value){return value==INT16_MIN?INT16_MAX:(int16_t)-value;}
 static uint8_t controller_trigger(Sint16 v){return se_player_trigger64(v);}
-static int controller_state_locked(void*raw,uint32_t user,uint8_t out[16]){SeDInput8*p=raw;if(!p||!out)return -1;if(se_dinput8_pump(p)<0)return -1;int present=controller_slot(p,user);if(present<=0)return present;SDL_GameController*g=p->controllers[user];int16_t axes[4]={SDL_GameControllerGetAxis(g,SDL_CONTROLLER_AXIS_LEFTX),controller_invert_axis(SDL_GameControllerGetAxis(g,SDL_CONTROLLER_AXIS_LEFTY)),SDL_GameControllerGetAxis(g,SDL_CONTROLLER_AXIS_RIGHTX),controller_invert_axis(SDL_GameControllerGetAxis(g,SDL_CONTROLLER_AXIS_RIGHTY))};uint16_t buttons=controller_buttons(g);uint8_t*payload=out+4;memcpy(payload,&buttons,2);payload[2]=controller_trigger(SDL_GameControllerGetAxis(g,SDL_CONTROLLER_AXIS_TRIGGERLEFT));payload[3]=controller_trigger(SDL_GameControllerGetAxis(g,SDL_CONTROLLER_AXIS_TRIGGERRIGHT));memcpy(payload+4,axes,8);if(!p->controller_last_valid[user]||memcmp(payload,p->controller_last[user],12)){++p->controller_packet[user];memcpy(p->controller_last[user],payload,12);p->controller_last_valid[user]=1;}memcpy(out,&p->controller_packet[user],4);return 1;}
-static int controller_caps_locked(void*raw,uint32_t user,uint8_t out[20]){SeDInput8*p=raw;if(!p||!out)return -1;int present=controller_slot(p,user);if(present<=0)return present;memset(out,0,20);out[0]=1;out[1]=1;uint16_t buttons=0xf3ff;memcpy(out+4,&buttons,2);out[6]=out[7]=255;for(unsigned i=8;i<16;i+=2){uint16_t maximum=32767;memcpy(out+i,&maximum,2);}uint16_t vibration=SDL_GameControllerHasRumble(p->controllers[user])?65535:0;memcpy(out+16,&vibration,2);memcpy(out+18,&vibration,2);return 1;}
-static int controller_vibrate_locked(void*raw,uint32_t user,uint16_t left,uint16_t right){SeDInput8*p=raw;if(!p)return -1;int present=controller_slot(p,user);if(present<=0)return present;if(!SDL_GameControllerHasRumble(p->controllers[user]))return 50;if(SDL_GameControllerRumble(p->controllers[user],left,right,UINT32_MAX))return -1;return 1;}
+static int controller_state_locked(void*raw,uint32_t user,uint8_t out[16]){SeDInput8*p=raw;if(!p||!out)return -1;if(se_dinput8_pump(p)<0)return -1;int present=controller_slot(p,user);if(present<=0)return present;SDL_Gamepad*g=p->controllers[user];int16_t axes[4]={SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTX),controller_invert_axis(SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTY)),SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHTX),controller_invert_axis(SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHTY))};uint16_t buttons=controller_buttons(g);uint8_t*payload=out+4;memcpy(payload,&buttons,2);payload[2]=controller_trigger(SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFT_TRIGGER));payload[3]=controller_trigger(SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));memcpy(payload+4,axes,8);if(!p->controller_last_valid[user]||memcmp(payload,p->controller_last[user],12)){++p->controller_packet[user];memcpy(p->controller_last[user],payload,12);p->controller_last_valid[user]=1;}memcpy(out,&p->controller_packet[user],4);return 1;}
+static int controller_caps_locked(void*raw,uint32_t user,uint8_t out[20]){SeDInput8*p=raw;if(!p||!out)return -1;int present=controller_slot(p,user);if(present<=0)return present;memset(out,0,20);out[0]=1;out[1]=1;uint16_t buttons=0xf3ff;memcpy(out+4,&buttons,2);out[6]=out[7]=255;for(unsigned i=8;i<16;i+=2){uint16_t maximum=32767;memcpy(out+i,&maximum,2);}uint16_t vibration=SDL_GetBooleanProperty(SDL_GetGamepadProperties(p->controllers[user]),SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN,false)?65535:0;memcpy(out+16,&vibration,2);memcpy(out+18,&vibration,2);return 1;}
+static int controller_vibrate_locked(void*raw,uint32_t user,uint16_t left,uint16_t right){SeDInput8*p=raw;if(!p)return -1;int present=controller_slot(p,user);if(present<=0)return present;if(!SDL_GetBooleanProperty(SDL_GetGamepadProperties(p->controllers[user]),SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN,false))return 50;if(SDL_RumbleGamepad(p->controllers[user],left,right,UINT32_MAX))return -1;return 1;}
 /* Shared pointers, packet counters and cached controller payloads use the
  * same recursive gate as DInput. Only the owner enumerates/opens/closes SDL
  * devices; guest workers may read SDL's synchronized hardware snapshots. */
@@ -138,14 +138,14 @@ void se_dinput8_set_key_observer(SeDInput8 *p, SeDInput8KeyObserver observer) {
  if(p) p->key_observer=observer;
 }
 static void key_event(SeDInput8*p,const SDL_KeyboardEvent*e){
- uint32_t dik=dinput_dik_of((int)e->keysym.scancode);if(!dik||dik>=256)return;
- if(p->key_observer && !e->repeat) p->key_observer(dik,e->type==SDL_KEYDOWN);
+ uint32_t dik=dinput_dik_of((int)e->scancode);if(!dik||dik>=256)return;
+ if(p->key_observer && !e->repeat) p->key_observer(dik,e->type==SDL_EVENT_KEY_DOWN);
  if(kbddiag_line()){unsigned n=0,acq=0;for(unsigned i=0;i<device_capacity;++i)if(p->devices[i].refs&&p->devices[i].kind==1){++n;acq+=!!p->devices[i].acquired;}
-  fprintf(stderr,"kbddiag_sdl scancode=%d dik=0x%02x down=%d keyboards=%u acquired=%u focused=%d\n",(int)e->keysym.scancode,(unsigned)dik,e->type==SDL_KEYDOWN,n,acq,p->focused);}
- uint8_t value=e->type==SDL_KEYDOWN?0x80:0;uint32_t sequence=0;for(unsigned i=0;i<device_capacity;++i){SeInputDevice*d=&p->devices[i];if(d->refs&&d->kind==1&&d->keys[dik]!=value){d->keys[dik]=value;if(d->acquired){if(!sequence)sequence=++p->sequence;queue_event(p,d,dik,value,sequence);}}}
+  fprintf(stderr,"kbddiag_sdl scancode=%d dik=0x%02x down=%d keyboards=%u acquired=%u focused=%d\n",(int)e->scancode,(unsigned)dik,e->type==SDL_EVENT_KEY_DOWN,n,acq,p->focused);}
+ uint8_t value=e->type==SDL_EVENT_KEY_DOWN?0x80:0;uint32_t sequence=0;for(unsigned i=0;i<device_capacity;++i){SeInputDevice*d=&p->devices[i];if(d->refs&&d->kind==1&&d->keys[dik]!=value){d->keys[dik]=value;if(d->acquired){if(!sequence)sequence=++p->sequence;queue_event(p,d,dik,value,sequence);}}}
 }
 static void mouse_button_event(SeDInput8*p,const SDL_MouseButtonEvent*e){
- if(e->button<1||e->button>8)return;unsigned b=mouse_button_index(e->button);uint8_t v=e->type==SDL_MOUSEBUTTONDOWN?0x80:0;uint32_t sequence=0;
+ if(e->button<1||e->button>8)return;unsigned b=mouse_button_index(e->button);uint8_t v=e->type==SDL_EVENT_MOUSE_BUTTON_DOWN?0x80:0;uint32_t sequence=0;
  for(unsigned i=0;i<device_capacity;++i){SeInputDevice*d=&p->devices[i];if(d->refs&&d->kind==2&&d->mouse_buttons[b]!=v){d->mouse_buttons[b]=v;if(d->acquired){if(!sequence)sequence=++p->sequence;queue_event(p,d,12+b,v,sequence);}}}
 }
 static void mouse_relative(SeDInput8*p,int32_t dx,int32_t dy){
@@ -163,8 +163,8 @@ static void mouse_button(SeDInput8*p,unsigned button,int down){
  * fabricated when the profile is off (the default). */
 static void touch_event(SeDInput8*p,const SDL_TouchFingerEvent*e){
  if(!p->touch_profile)return;
- if(e->type==SDL_FINGERDOWN||e->type==SDL_FINGERUP){
-  if(e->type==SDL_FINGERDOWN){
+ if(e->type==SDL_EVENT_FINGER_DOWN||e->type==SDL_EVENT_FINGER_UP){
+  if(e->type==SDL_EVENT_FINGER_DOWN){
    if(!p->touch_fingers){p->touch_x=(int32_t)(e->x*(int)p->touch_width);p->touch_y=(int32_t)(e->y*(int)p->touch_height);}
    if(p->touch_fingers<3)++p->touch_fingers;
   }else if(p->touch_fingers)--p->touch_fingers;
@@ -179,16 +179,16 @@ static void touch_event(SeDInput8*p,const SDL_TouchFingerEvent*e){
 }
 static int input_event_sink(const void*event,void*context){SeDInput8*p=context;const SDL_Event*e=event;
  uint64_t now;if(!read_clock(p,&now)){p->pump_failed=1;return 0;}p->event_time=(uint32_t)now;
- switch(e->type){case SDL_KEYDOWN:case SDL_KEYUP:key_event(p,&e->key);break;
- case SDL_MOUSEMOTION:mouse_relative(p,e->motion.xrel,e->motion.yrel);break;
- case SDL_MOUSEWHEEL:{uint32_t sequence=0;for(unsigned i=0;i<device_capacity;++i){SeInputDevice*d=&p->devices[i];if(d->refs&&d->kind==2){if(!d->acquired)continue;uint32_t delta=(uint32_t)e->wheel.y*120u;if(e->wheel.direction==SDL_MOUSEWHEEL_FLIPPED)delta=0u-delta;d->mouse_z=(int32_t)((uint32_t)d->mouse_z+delta);if(delta&&!sequence)sequence=++p->sequence;if(delta)queue_event(p,d,8,delta,sequence);}}break;}
- case SDL_MOUSEBUTTONDOWN:case SDL_MOUSEBUTTONUP:mouse_button_event(p,&e->button);break;
- case SDL_WINDOWEVENT:if(!e->window.windowID||SDL_GetWindowFromID(e->window.windowID)==p->native_window){
-  if(e->window.event==SDL_WINDOWEVENT_FOCUS_LOST||e->window.event==SDL_WINDOWEVENT_HIDDEN||e->window.event==SDL_WINDOWEVENT_MINIMIZED)lose_focus(p,0);
-  else if(e->window.event==SDL_WINDOWEVENT_FOCUS_GAINED)lose_focus(p,1);
+ switch(e->type){case SDL_EVENT_KEY_DOWN:case SDL_EVENT_KEY_UP:key_event(p,&e->key);break;
+ case SDL_EVENT_MOUSE_MOTION:mouse_relative(p,e->motion.xrel,e->motion.yrel);break;
+ case SDL_EVENT_MOUSE_WHEEL:{uint32_t sequence=0;for(unsigned i=0;i<device_capacity;++i){SeInputDevice*d=&p->devices[i];if(d->refs&&d->kind==2){if(!d->acquired)continue;uint32_t delta=(uint32_t)e->wheel.y*120u;if(e->wheel.direction==SDL_MOUSEWHEEL_FLIPPED)delta=0u-delta;d->mouse_z=(int32_t)((uint32_t)d->mouse_z+delta);if(delta&&!sequence)sequence=++p->sequence;if(delta)queue_event(p,d,8,delta,sequence);}}break;}
+ case SDL_EVENT_MOUSE_BUTTON_DOWN:case SDL_EVENT_MOUSE_BUTTON_UP:mouse_button_event(p,&e->button);break;
+ case SDL_EVENT_WINDOW:if(!e->window.windowID||SDL_GetWindowFromID(e->window.windowID)==p->native_window){
+  if(e->window.event==SDL_EVENT_WINDOW_FOCUS_LOST||e->window.event==SDL_EVENT_WINDOW_HIDDEN||e->window.event==SDL_EVENT_WINDOW_MINIMIZED)lose_focus(p,0);
+  else if(e->window.event==SDL_EVENT_WINDOW_FOCUS_GAINED)lose_focus(p,1);
  }break;
- case SDL_APP_WILLENTERBACKGROUND:lose_focus(p,0);break;
- case SDL_FINGERDOWN:case SDL_FINGERUP:case SDL_FINGERMOTION:touch_event(p,&e->tfinger);break;default:break;}return 1;}
+ case SDL_EVENT_WILL_ENTER_BACKGROUND:lose_focus(p,0);break;
+ case SDL_EVENT_FINGER_DOWN:case SDL_EVENT_FINGER_UP:case SDL_EVENT_FINGER_MOTION:touch_event(p,&e->tfinger);break;default:break;}return 1;}
 uint32_t se_dinput8_touch_profile(SeDInput8*p,uint32_t mode,int width,int height){
  if(!p)return 0;if(mode&~1u)return p->touch_profile;
  uint32_t previous=p->touch_profile;p->touch_profile=mode?1:0;
@@ -227,10 +227,10 @@ int se_dinput8_pump(SeDInput8*p){
 int se_dinput8_initial_caps(SeCpu*c,SeDInput8*p){
  uint32_t key=(uint32_t)se_winarg(c,0);if(c->error)return c->error;
  if(!p||!p->events_owned||!p->native_window||!p->window||key!=0x14)return stop(c);
- int count=0;const Uint8*keys=SDL_GetKeyboardState(&count);if(!keys||count<=SDL_SCANCODE_CAPSLOCK)return stop(c);
+ int count=0;const bool*keys=SDL_GetKeyboardState(&count);if(!keys||count<=SDL_SCANCODE_CAPSLOCK)return stop(c);
  /* Existing SDL snapshot; no event pumping/injection. This observed startup
   * CapsLock check does not implement the Win32 message-queue state model. */
- uint16_t state=(keys[SDL_SCANCODE_CAPSLOCK]?0x8000:0)|((SDL_GetModState()&KMOD_CAPS)?1:0);return done(c,state);
+ uint16_t state=(keys[SDL_SCANCODE_CAPSLOCK]?0x8000:0)|((SDL_GetModState()&SDL_KMOD_CAPS)?1:0);return done(c,state);
 }
 static int create_locked(SeCpu*c,SeDInput8*p){
  uint64_t instance=se_winarg(c,0),version=se_winarg(c,1),guid=se_winarg(c,2),output=se_winarg(c,3),outer=se_winarg(c,4);if(c->error)return c->error;
@@ -403,7 +403,7 @@ static int dispatch_locked(SeCpu*c,SeDInput8*p,uint64_t target){
   unsigned index=0;while(index<device_capacity&&p->devices[index].refs)++index;if(index==device_capacity)return stop(c);
   uint64_t object=p->base+0x8100+16*index,table=p->base+0x100;
   if(!se_ptr(c,object,8,1)||!se_ptr(c,table,device_slots*8,1))return c->error;
-  if(kind==1){int keys=0;const Uint8*state=SDL_GetKeyboardState(&keys);if(!state||keys<SDL_NUM_SCANCODES)return done(c,0x80004005);}
+  if(kind==1){int keys=0;const bool*state=SDL_GetKeyboardState(&keys);if(!state||keys<SDL_NUM_SCANCODES)return done(c,0x80004005);}
   for(unsigned i=0;i<device_slots;++i)se_store(c,table+8*i,thunk+0x1000+16*i,8);
   p->devices[index]=(SeInputDevice){.refs=1,.kind=kind};se_store(c,object,table,8);se_store(c,output,object,8);return done(c,0);
  }

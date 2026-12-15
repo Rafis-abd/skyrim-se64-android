@@ -8,7 +8,7 @@ static pthread_mutex_t se64_player_lock=PTHREAD_MUTEX_INITIALIZER;
 static SePlayerInput64*se64_player_shared;
 static SeXInputSnapshot64 se64_touch_state,se64_hardware_state;
 static int se64_player_focused,se64_touch_enabled=1,se64_physical_pad,se64_controller_ready;
-static SDL_GameController*se64_physical_controller;
+static SDL_Gamepad*se64_physical_controller;
 static uint32_t se64_physical_mouse,se64_hardware_raw_buttons,se64_hardware_latched_mask;
 /* R21 padmerge1 merge law (2026-11-16), exact:
  * - With NO physical pad the touch snapshot is published by the historical
@@ -97,21 +97,21 @@ static void se64_player_poll_controllers(void){
   * The touch overlay and keyboard/mouse keep working; read per poll so a live env change needs no restart. */
  {const char*pp=getenv("SE64_PHYSICAL_PAD");
   if(pp&&pp[0]=='0'&&!pp[1]){
-   if(se64_physical_controller){SDL_GameControllerClose(se64_physical_controller);se64_physical_controller=NULL;}
+   if(se64_physical_controller){SDL_CloseGamepad(se64_physical_controller);se64_physical_controller=NULL;}
    pthread_mutex_lock(&se64_player_lock);se64_physical_pad=0;se64_hardware_raw_buttons=0;se64_hardware_latched_mask=0;
    memset(&se64_hardware_state,0,sizeof se64_hardware_state);se64_player_publish_locked();pthread_mutex_unlock(&se64_player_lock);
    return;
   }}
  if(se64_controller_ready<0)return;
  if(!se64_controller_ready){
-  if(SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER)){LOGE("physical controller init failed: %s",SDL_GetError());se64_controller_ready=-1;if(se64_player_shared)atomic_store_explicit(&se64_player_shared->failed,1,memory_order_release);return;}se64_controller_ready=1;
+  if(SDL_InitSubSystem(SDL_INIT_GAMEPAD)){LOGE("physical controller init failed: %s",SDL_GetError());se64_controller_ready=-1;if(se64_player_shared)atomic_store_explicit(&se64_player_shared->failed,1,memory_order_release);return;}se64_controller_ready=1;
  }
- if(se64_physical_controller&&!SDL_GameControllerGetAttached(se64_physical_controller)){SDL_GameControllerClose(se64_physical_controller);se64_physical_controller=NULL;}
- if(!se64_physical_controller)for(int i=0;i<SDL_NumJoysticks();++i){
-  if(!SDL_IsGameController(i))continue;const char*name=SDL_GameControllerNameForIndex(i);
+ if(se64_physical_controller&&!SDL_GamepadConnected(se64_physical_controller)){SDL_CloseGamepad(se64_physical_controller);se64_physical_controller=NULL;}
+ if(!se64_physical_controller){int jn=0;SDL_JoystickID*jids=SDL_GetJoysticks(&jn);if(jids)for(int i=0;i<jn;++i){
+  if(!SDL_IsGamepad(jids[i]))continue;const char*name=SDL_GetGamepadNameForID(jids[i]);
   if(name&&!strcmp(name,"Skyrim Touch Gamepad"))continue;
-  se64_physical_controller=SDL_GameControllerOpen(i);if(se64_physical_controller)break;
- }
+  se64_physical_controller=SDL_OpenGamepad(jids[i]);if(se64_physical_controller)break;
+ }if(jids)SDL_free(jids);}
  uint8_t bytes[12]={0};if(se64_physical_controller)se_player_controller64(se64_physical_controller,bytes);
  pthread_mutex_lock(&se64_player_lock);se64_physical_pad=se64_physical_controller!=NULL;
  uint16_t raw_buttons=0;memcpy(&raw_buttons,bytes,2);se64_hardware_raw_buttons=raw_buttons;
@@ -126,16 +126,16 @@ static void se64_player_poll_controllers(void){
 static void se64_player_sdl_event(const SDL_Event*e){
  SePlayerEvent64 v;if(!se_player_from_sdl64(e,&v))return;
  pthread_mutex_lock(&se64_player_lock);
- if(se64_player_focused&&e->type==SDL_MOUSEMOTION){
+ if(se64_player_focused&&e->type==SDL_EVENT_MOUSE_MOTION){
   SDL_Window*w=SDL_GetWindowFromID(e->motion.windowID);int width=0,height=0;if(w)SDL_GetWindowSize(w,&width,&height);
   if(width>0&&height>0){float scale=SDL_min((float)width/1920.f,(float)height/1080.f);
    float x=(e->motion.x-(width-1920.f*scale)*.5f)/scale,y=(e->motion.y-(height-1080.f*scale)*.5f)/scale;
    if(x>=0&&x<1920&&y>=0&&y<1080){se64_touch_state.cursor_x=(int32_t)x;se64_touch_state.cursor_y=(int32_t)y;}
   }
  }
- if(se64_player_focused&&(e->type==SDL_MOUSEBUTTONDOWN||e->type==SDL_MOUSEBUTTONUP)){
+ if(se64_player_focused&&(e->type==SDL_EVENT_MOUSE_BUTTON_DOWN||e->type==SDL_EVENT_MOUSE_BUTTON_UP)){
   uint32_t bit=e->button.button==SDL_BUTTON_LEFT?1u:e->button.button==SDL_BUTTON_RIGHT?2u:e->button.button==SDL_BUTTON_MIDDLE?4u:0u;
-  if(e->type==SDL_MOUSEBUTTONDOWN)se64_physical_mouse|=bit;else se64_physical_mouse&=~bit;
+  if(e->type==SDL_EVENT_MOUSE_BUTTON_DOWN)se64_physical_mouse|=bit;else se64_physical_mouse&=~bit;
  }
  se64_player_publish_locked();
  if(se64_player_shared&&se_player_push64(se64_player_shared,v)<0)LOGE("physical input companion overflow/corruption; driver must stop");

@@ -1,8 +1,8 @@
 /* HOST GPU harness owns SDL video/Vulkan-loader setup. The donor SDL WSI
  * extension provider calls SDL_Vulkan_GetInstanceExtensions before any test
  * creates a window; SDL requires this setup even for device-only contracts. */
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_vulkan.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_vulkan.h>
 #include <stdio.h>
 int se64_contract_main(void);
 int main(void) {

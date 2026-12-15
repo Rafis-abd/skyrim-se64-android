@@ -252,15 +252,15 @@ int se_native_sdl_vk_down(unsigned vk){
 int se_native_sdl_inject_key(int scancode,int down){
  if(scancode<=0||scancode>=SDL_NUM_SCANCODES)return 0;
  SDL_Event e;memset(&e,0,sizeof e);e.type=down?SDL_EVENT_KEY_DOWN:SDL_EVENT_KEY_UP;e.key.down=down?true:false;e.key.scancode=(SDL_Scancode)scancode;
- e.key.key=SDL_GetKeyFromScancode((SDL_Scancode)scancode,KMOD_NONE,false);e.key.timestamp=SDL_GetTicks();return SDL_PushEvent(&e)==1;
+ e.key.key=SDL_GetKeyFromScancode((SDL_Scancode)scancode,SDL_KMOD_NONE,false);e.key.timestamp=SDL_GetTicks();return SDL_PushEvent(&e)==1;
 }
 /* Lock-key toggle state for GetKeyState's low bit: 1/0, -1 when not a lock key. */
 int se_native_sdl_vk_toggled(unsigned vk){
  SDL_Keymod m=player_shared?(SDL_Keymod)player_mods:SDL_GetModState();
- if(vk==0x14)return !!(m&KMOD_CAPS);
- if(vk==0x90)return !!(m&KMOD_NUM);
-#ifdef KMOD_SCROLL
- if(vk==0x91)return !!(m&KMOD_SCROLL);
+ if(vk==0x14)return !!(m&SDL_KMOD_CAPS);
+ if(vk==0x90)return !!(m&SDL_KMOD_NUM);
+#ifdef SDL_KMOD_SCROLL
+ if(vk==0x91)return !!(m&SDL_KMOD_SCROLL);
 #else
  if(vk==0x91)return 0;
 #endif

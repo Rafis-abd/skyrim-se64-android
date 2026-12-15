@@ -10,11 +10,11 @@ int main(void) {
     keyboard->refs = keyboard->kind = 1;
     for (int i = 0; i < 4; ++i) {
         SDL_KeyboardEvent e = {0};
-        e.keysym.scancode = SDL_SCANCODE_F1 + i;
-        e.type = SDL_KEYDOWN;
+        e.scancode = SDL_SCANCODE_F1 + i;
+        e.type = SDL_EVENT_KEY_DOWN;
         key_event(&input, &e);
         assert(keyboard->keys[59+i] == 128 && se64_skse_last_down_kc64 == 59+i);
-        e.type = SDL_KEYUP;
+        e.type = SDL_EVENT_KEY_UP;
         key_event(&input, &e);
         assert(!keyboard->keys[59+i] && se64_skse_last_up_kc64 == 59+i);
         assert(se_dinput8_keymap(SDL_SCANCODE_1+i) == 2u+i);
@@ -23,8 +23,8 @@ int main(void) {
     pad[4] = 0x20;
     se64_skse_note_xinput_bytes64(pad);
     SDL_KeyboardEvent repeat = {0};
-    repeat.type = SDL_KEYDOWN;
-    repeat.keysym.scancode = SDL_SCANCODE_F1;
+    repeat.type = SDL_EVENT_KEY_DOWN;
+    repeat.scancode = SDL_SCANCODE_F1;
     repeat.repeat = 1;
     key_event(&input, &repeat);
     assert(se64_skse_last_down_kc64 == 271);

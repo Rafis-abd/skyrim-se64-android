@@ -46,7 +46,7 @@ static inline int se_xinput_get_state_import(SeCpu*c,SeControllerInventory64 inv
  return se_crt_return(c,1167);
 }
 /* Connected mapped-controller profile. The provider builds exact XInput wire
- * bytes from SDL_GameController state; no deadzone is applied here. */
+ * bytes from SDL_Gamepad state; no deadzone is applied here. */
 static inline int se_xinput_get_state_connected_import(SeCpu*c,SeControllerState64 state,void*context){
  uint32_t user=(uint32_t)se_winarg(c,0);uint64_t output=se_winarg(c,1);if(c->error)return c->error;
  if(user>=4||!state)return c->error=SE_TARGET;if(!se_ptr(c,output,16,1))return c->error;

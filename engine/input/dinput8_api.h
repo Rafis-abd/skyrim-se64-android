@@ -35,7 +35,7 @@ int se_dinput8_pump(SeDInput8*);
 /* Own SDL controller subsystem reference; snapshot count, no event polling.
  * Negative means native initialization failed; positive needs a real adapter. */
 int se_dinput8_controller_count(void*);
-/* SDL_GameController -> XInput wire layouts (16-byte state / 20-byte caps).
+/* SDL_Gamepad -> XInput wire layouts (16-byte state / 20-byte caps).
  * Return 1 for a connected mapped controller, 0 for absent, -1 on SDL error. */
 int se_dinput8_controller_state(void*,uint32_t,uint8_t[16]);
 int se_dinput8_controller_caps(void*,uint32_t,uint8_t[20]);
