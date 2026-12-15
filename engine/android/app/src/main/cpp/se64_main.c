@@ -1,13 +1,12 @@
 /* SE64 Android M3 shell entry point.
  *
- * SDLActivity loads libSDL2.so + libmain.so (getLibraries()) and calls SDL_main
+ * SDLActivity loads libSDL3.so + libmain.so (getLibraries()) and calls SDL_main
  * on the dedicated SDL thread once the ANativeWindow-backed SDLSurface exists.
  * In the Android driver build SDL_main waits for Java to wire app paths and
  * then starts the real generated driver on a large-stack pthread. The default
  * shell build retains its native-window present path and diagnostics.
  */
-#include <SDL.h>
-#include <SDL_syswm.h>
+#include <SDL3/SDL.h>
 
 #include <android/log.h>
 #include <jni.h>
@@ -76,22 +75,13 @@ static SDL_Window *se64_shell_window; /* parent input surface; AHB parent */
  * surface destroy, a NEW pointer after recreation). */
 static void *se64_sdl_native_window(void)
 {
-    SDL_SysWMinfo wm;
-    memset(&wm, 0, sizeof wm);
-    SDL_VERSION(&wm.version);
-    if (!se64_shell_window || !SDL_GetWindowWMInfo(se64_shell_window, &wm))
+    /* SDL3 dropped SDL_syswm.h: the ANativeWindow identity now arrives as
+     * a window property (SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER) and is
+     * NULL before the first surfaceChanged, like the old subsystem path. */
+    if (!se64_shell_window)
         return NULL;
-    /* SDL_SYSWM_ANDROID is an ENUM MEMBER of SDL_syswm.h, not a macro:
-     * #if defined(SDL_SYSWM_ANDROID) is always false (present2's one-shot
-     * read compiled to a constant NULL here - the second reason the P2 arm
-     * logged "no ANativeWindow" besides the env-order bug). The platform
-     * macro that actually gates the android union member is
-     * SDL_VIDEO_DRIVER_ANDROID (SDL_config.h). */
-#if defined(SDL_VIDEO_DRIVER_ANDROID)
-    if (wm.subsystem == SDL_SYSWM_ANDROID)
-        return wm.info.android.window;
-#endif
-    return NULL;
+    return SDL_GetPointerProperty(SDL_GetWindowProperties(se64_shell_window),
+                                  SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, NULL);
 }
 #endif
 
@@ -398,14 +388,14 @@ Java_com_plum_se64_Se64Activity_nativeSetDisplayRotation(JNIEnv *env, jclass cls
  * via SDL's JNI handle (API 30+; minSdk is 33). Returns 0..3 or -1. */
 static int se64_query_android_display_rotation(void)
 {
-    JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
     jobject activity;
     jclass act_cls, disp_cls;
     jmethodID get_disp, get_rot;
     jobject disp;
     jint rot = -1;
     if (!env) return -1;
-    activity = (jobject)SDL_AndroidGetActivity();
+    activity = (jobject)SDL_GetAndroidActivity();
     if (!activity) return -1;
     act_cls = (*env)->GetObjectClass(env, activity);
     if (act_cls) {
@@ -1494,13 +1484,12 @@ static int se64_driver_run(void)
              * ANativeWindow) when we come back. DIDENTERBACKGROUND is a
              * second chance: the surface can die without WILLENTERBACKGROUND
              * in split-screen/multi-window. */
-            if (event.type == SDL_APP_WILLENTERBACKGROUND ||
-                event.type == SDL_APP_DIDENTERBACKGROUND) {
+            if (event.type == SDL_EVENT_WILL_ENTER_BACKGROUND ||
+                event.type == SDL_EVENT_DID_ENTER_BACKGROUND) {
                 se64_present_ahb_background();
-            } else if (event.type == SDL_APP_DIDENTERFOREGROUND) {
+            } else if (event.type == SDL_EVENT_DID_ENTER_FOREGROUND) {
                 se64_present_ahb_foreground(se64_sdl_native_window());
-            } else if (event.type == SDL_WINDOWEVENT &&
-                       event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+            } else if (event.type == SDL_EVENT_WINDOW_RESIZED) {
                 se64_present_ahb_window_changed(se64_sdl_native_window());
             }
 #endif
@@ -1564,8 +1553,7 @@ int SDL_main(int argc, char **argv)
          argc, argc > 0 && argv && argv[0] ? argv[0] : "-");
     {
         char version[64] = "";
-        SDL_version v;
-        SDL_GetVersion(&v);
+        SDL_version v = SDL_GetVersion();
         snprintf(version, sizeof version, "%d.%d.%d", v.major, v.minor, v.patch);
         LOGI("SDL runtime %s (compiled %d.%d.%d)", version,
              SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_PATCHLEVEL);
@@ -1578,7 +1566,7 @@ int SDL_main(int argc, char **argv)
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
         LOGE("SDL parent input surface failed: %s",SDL_GetError());return 1;
     }
-    se64_shell_window = SDL_CreateWindow("Skyrim SE input surface",0,0,1920,1080,
+    se64_shell_window = SDL_CreateWindow("Skyrim SE input surface",1920,1080,
                           SDL_WINDOW_FULLSCREEN | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!se64_shell_window) {
         LOGE("SDL parent input surface failed: %s",SDL_GetError());return 1;
@@ -1634,7 +1622,6 @@ int SDL_main(int argc, char **argv)
 int SDL_main(int argc, char **argv)
 {
     SDL_Window *window;
-    SDL_SysWMinfo wm;
     void *native_window = NULL;
     unsigned frame = 0, dxvk_frames = 0, sw_frames = 0;
     int use_dxvk = 0;
@@ -1648,8 +1635,7 @@ int SDL_main(int argc, char **argv)
     LOGI("se64 main reached (argc=%d argv0=%s)", argc, argc > 0 && argv && argv[0] ? argv[0] : "-");
     {
         char version[64] = "";
-        SDL_version v;
-        SDL_GetVersion(&v);
+        SDL_version v = SDL_GetVersion();
         snprintf(version, sizeof version, "%d.%d.%d", v.major, v.minor, v.patch);
         LOGI("SDL runtime %s (compiled %d.%d.%d)", version,
              SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_PATCHLEVEL);
@@ -1669,25 +1655,16 @@ int SDL_main(int argc, char **argv)
         LOGE("SDL_Init(VIDEO|EVENTS) failed: %s", SDL_GetError());
         return 1;
     }
-    window = SDL_CreateWindow("SE64 shell", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
-                              1600, 2560, SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_ALLOW_HIGHDPI);
+    window = SDL_CreateWindow("SE64 shell",1600,2560,
+                              SDL_WINDOW_FULLSCREEN | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!window) {
         LOGE("SDL_CreateWindow failed: %s", SDL_GetError());
         return 1;
     }
-    memset(&wm, 0, sizeof wm);
-    SDL_VERSION(&wm.version);
-    if (SDL_GetWindowWMInfo(window, &wm)) {
-#if defined(SDL_VIDEO_DRIVER_ANDROID)
-        if (wm.subsystem == SDL_SYSWM_ANDROID)
-            native_window = wm.info.android.window;
-#endif
-    } else {
-        LOGW("SDL_GetWindowWMInfo failed: %s", SDL_GetError());
-    }
+    native_window = SDL_GetPointerProperty(SDL_GetWindowProperties(window),
+                                           SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, NULL);
     if (!native_window) {
-        /* subsystem enum is compile-time available; report it either way */
-        LOGE("no Android ANativeWindow from SDL (subsystem=%d)", (int)wm.subsystem);
+        LOGE("no Android ANativeWindow from SDL: %s", SDL_GetError());
         SDL_DestroyWindow(window);
         return 1;
     }
@@ -1715,11 +1692,11 @@ int SDL_main(int argc, char **argv)
                 LOGI("SDL_QUIT after %u frames (dxvk=%u sw=%u)", frame, dxvk_frames, sw_frames);
                 SDL_DestroyWindow(window);
                 return 0;
-            case SDL_WINDOWEVENT:
-                if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
-                    LOGI("window size changed %dx%d", event.window.data1, event.window.data2);
-                if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
-                    LOGW("focus lost");
+            case SDL_EVENT_WINDOW_RESIZED:
+                LOGI("window size changed %dx%d", (int)event.window.data1, (int)event.window.data2);
+                break;
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+                LOGW("focus lost");
                 break;
             default:
                 break;
